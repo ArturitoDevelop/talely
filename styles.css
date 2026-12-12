@@ -68,7 +68,8 @@ legend { margin-bottom: 10px; padding: 0; }
 .hero-choice input:focus-visible + span, :focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
 .custom-choice { display: block; width: fit-content; margin-top: 8px; }
 .custom-choice > span { border-style: dashed; background: transparent; color: var(--ink-accent); }
-.fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1.2fr); gap: 16px; margin-bottom: 24px; }
+.fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
+.lesson-field { grid-column: span 2; }
 .fields > * { min-width: 0; }
 .fields label { display: block; }
 .custom-hero:not([hidden]) { display: block; max-width: 430px; font-size: 14px; font-weight: 650; }
@@ -79,6 +80,13 @@ input::placeholder { color: var(--ink-muted); }
 button { min-height: 44px; padding: 12px 18px; border: 0; border-radius: 10px; cursor: pointer; font: 650 15px system-ui, sans-serif; background: var(--action); color: var(--paper-light); }
 button:hover { background: var(--action-hover); }
 button span { margin-right: 5px; color: #f7d590; }
+.story-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.story-actions[hidden] { display: none; }
+.afterword-actions { margin-top: 24px; }
+.button-secondary { border: 1px solid var(--paper-border); background: var(--paper-light); color: var(--ink-accent); }
+.button-secondary:hover { background: var(--paper-hover); }
+.sequel-note { margin-bottom: 20px; padding: 14px; border-radius: 10px; background: var(--paper-warm); }
+.sequel-note p { margin: 0 0 10px; overflow-wrap: anywhere; }
 .saved-stories { margin: 0; padding: 0; list-style: none; }
 .saved-stories li + li { margin-top: 8px; }
 .saved-story { display: flex; width: 100%; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px 14px; border: 1px solid var(--paper-border); background: var(--paper-warm); color: var(--ink-accent); text-align: left; overflow-wrap: anywhere; }
@@ -92,7 +100,30 @@ button span { margin-right: 5px; color: #f7d590; }
 .book-pages { padding: 0; margin: 24px 0 0; list-style: none; }
 .book-page { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.3fr); align-items: center; gap: clamp(16px, 4vw, 42px); }
 .book-page + .book-page { margin-top: 24px; border-top: 1px solid #bd8f5c59; padding-top: 24px; }
-.book-page img { display: block; width: 100%; max-width: 440px; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 14px; background: var(--paper-warm); }
+.book-art { position: relative; width: 100%; max-width: 440px; overflow: hidden; border-radius: 14px; background: var(--paper-warm); }
+.book-art img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
+.book-art[data-world="forest"] img { filter: sepia(.18) saturate(.9); }
+.book-art[data-world="island"] img { filter: hue-rotate(15deg) saturate(.88) brightness(1.12); }
+.book-art[data-world="sea"] img { filter: hue-rotate(-32deg) saturate(.82); }
+.book-art[data-hero]::after {
+  position: absolute;
+  right: 3%;
+  bottom: 1%;
+  width: 52%;
+  aspect-ratio: 1;
+  content: "";
+  background: url("assets/story-heroes.png") var(--hero-x, 0%) var(--hero-y, 0%) / 300% 200% no-repeat;
+  filter: drop-shadow(0 5px 8px #170e1366);
+  pointer-events: none;
+}
+.book-art[data-hero="rabbit"] { --hero-x: 50%; }
+.book-art[data-hero="dragon"] { --hero-x: 100%; }
+.book-art:is([data-hero="dinosaur"], [data-hero="cat"], [data-hero="custom"]) { --hero-y: 100%; }
+.book-art[data-hero="cat"] { --hero-x: 50%; }
+.book-art[data-hero="custom"] { --hero-x: 100%; }
+.book-page:nth-child(even) .book-art[data-hero]::after { right: auto; left: 3%; width: 46%; }
+.book-page:nth-child(3) .book-art[data-hero]::after { right: 15%; width: 42%; }
+.book-page:first-child .book-art[data-genre="adventure"]::after { right: auto; left: 3%; }
 .book-page p { margin: 0; }
 .book-page h3 { margin: 0 0 7px; color: var(--ink-accent); font-size: 14px; }
 .story p { max-width: 60ch; font: clamp(1.06rem, 1rem + .3vw, 1.25rem)/1.7 Georgia, serif; overflow-wrap: anywhere; }
@@ -125,8 +156,9 @@ button span { margin-right: 5px; color: #f7d590; }
   .card { margin-top: 16px; border-radius: 16px; }
   .fields, .book-page { grid-template-columns: minmax(0, 1fr); }
   .fields { gap: 13px; }
-  #story-form > button { width: 100%; }
-  .book-page img { justify-self: center; }
+  .lesson-field { grid-column: auto; }
+  .story-actions button { width: 100%; }
+  .book-art { justify-self: center; }
 }
 @media (max-width: 420px) {
   .masthead-nav { flex-basis: 100%; }

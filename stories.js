@@ -48,7 +48,8 @@ const worlds = {
 
 function createStory({
   hero, heroName = "", customHero = "", world, customWorld = "",
-  length = "short", lesson = "help", genre = "bedtime",
+  length = "short", lesson = "help", genre = "bedtime", age = "older",
+  customTheme = "", previousTitle = "",
 }) {
   const character = hero === "custom" ? { kind: customHero.trim() } : heroes[hero];
   const setting = worlds[world];
@@ -59,13 +60,27 @@ function createStory({
     ? `Всё начинается здесь — ${customWorld.trim()}.`
     : `Всё начинается ${setting.home}.`;
   const talent = character.talent ? ` ${name} ${character.talent}.` : "";
-  const opening = `${introduction}${talent} ${place}`;
+  const younger = age === "younger";
+  const returnLine = previousTitle
+    ? ` После сказки «${previousTitle}» начинается новая история.`
+    : "";
+  const opening = `${introduction}${younger ? "" : talent} ${place}${returnLine}`;
   const isAdventure = genre === "adventure";
+
+  if (lesson === "custom") {
+    return createCustomThemeStory({ theme: customTheme.trim(), opening, titleName, younger, isAdventure });
+  }
 
   if (lesson !== "help") {
     const base = lessons[lesson];
     const { title, start, dilemma, practice, extra, result, finish, moral, question, activity } =
       isAdventure ? { ...base, ...base.adventure } : base;
+    if (younger) {
+      const { scenes, calm } = youngerLessons[lesson];
+      const [first, second, ...rest] = scenes;
+      const paragraphs = [`${opening} ${first}`, isAdventure ? second : calm, ...rest];
+      return { title: `${titleName} и ${title}`, paragraphs, moral, question, activity };
+    }
     const paragraphs = [`${opening} ${start(name || character.kind)}`, dilemma, practice];
     if (length === "long") paragraphs.push(extra);
     paragraphs.push(result, finish);
@@ -93,9 +108,19 @@ function createStory({
     "На следующее утро соседу нужна помощь с тяжёлой корзиной. Он ставит её прямо посреди дорожки и садится передохнуть. Снова звучит знакомая фраза: «Я рядом. Давай вместе!» Каждый берётся за одну ручку, и корзина легко поднимается. Вместе её доносят до двери. Сосед улыбается и придерживает дверь. В корзине оказываются яблоки. Первое сосед разрезает на две дольки, и теперь за чашкой чая ему есть с кем поделиться.",
   );
 
+  const shortHelp = [
+    `${opening} Раздаётся стук. За дверью ждёт ${setting.guest.toLowerCase()}. «${setting.problem}»`,
+    isAdventure
+      ? `На дорожке вспыхивают золотые следы. «Я рядом. Давай вместе! ${setting.task}» Друзья идут за огоньками.`
+      : `Гостья хочет попросить о помощи. «Я рядом. Давай вместе! ${setting.task}» Друзья идут вдвоём.`,
+    setting.detour,
+    setting.ending,
+    "Утром сосед несёт тяжёлую корзину. «Я рядом. Давай вместе!» Каждый берётся за одну ручку. Теперь корзину легко поднять!",
+  ];
+
   return {
     title: `${titleName} и ${isAdventure ? "тайна золотых следов" : setting.title}`,
-    paragraphs,
+    paragraphs: younger ? shortHelp : paragraphs,
     moral: "Когда друг столкнулся с трудностью, можно выслушать его и предложить помощь. Вместе легче сделать первый шаг.",
     question: "Кому в сказке нужна помощь? Что друзья делают вместе?",
     activity: "Выберите одно дело, которое удобнее сделать вдвоём. Скажите: «Я рядом. Давай вместе!»",

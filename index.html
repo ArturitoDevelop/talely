@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="styles.css">
   <script src="stories.js" defer></script>
   <script src="lessons.js" defer></script>
+  <script src="custom-themes.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -28,8 +29,12 @@
       </div>
     </section>
 
-    <section id="create" class="card" aria-labelledby="create-title">
+    <section id="create" class="card" aria-labelledby="create-title" tabindex="-1">
       <h2 id="create-title">Придумать сказку</h2>
+      <div id="sequel-note" class="sequel-note" hidden>
+        <p id="sequel-caption"></p>
+        <button id="clear-sequel" class="button-secondary" type="button">Начать отдельную сказку</button>
+      </div>
       <form id="story-form">
         <fieldset>
           <legend>Кто главный герой?</legend>
@@ -68,8 +73,15 @@
               <option value="adventure">Приключения</option>
             </select>
           </label>
-          <label>Чему научит сказка?
-            <select name="lesson">
+          <label>Возраст ребёнка
+            <select name="age">
+              <option value="younger">3–4 года</option>
+              <option value="older" selected>5–7 лет</option>
+            </select>
+          </label>
+          <div class="lesson-field">
+            <label for="lesson">Чему научит сказка?</label>
+            <select name="lesson" id="lesson">
               <optgroup label="Полезные привычки">
                 <option value="teeth">Чистить зубы</option>
                 <option value="hands">Мыть руки</option>
@@ -80,10 +92,18 @@
                 <option value="help">Помогать другим</option>
                 <option value="turns">Договариваться и играть по очереди</option>
               </optgroup>
+              <option value="custom">Своя тема</option>
             </select>
-          </label>
+            <div class="custom-world" hidden>
+              <label for="custom-theme">О чём будет сказка?</label>
+              <input id="custom-theme" name="customTheme" type="text" maxlength="160" pattern=".*\S.*" placeholder="Например, первый день в детском саду" required disabled>
+            </div>
+          </div>
         </div>
-        <button type="submit"><span aria-hidden="true">✦</span> Создать сказку</button>
+        <div class="story-actions">
+          <button type="submit"><span aria-hidden="true">✦</span> Создать сказку</button>
+          <button class="button-secondary" type="submit" value="preview">Предпросмотр 1-й страницы</button>
+        </div>
       </form>
     </section>
 
@@ -100,13 +120,20 @@
       <ol id="book-pages" class="book-pages" aria-label="Страницы сказки"></ol>
       <template id="book-page-template">
         <li class="book-page">
-          <img width="512" height="512" alt="">
+          <div class="book-art">
+            <img width="512" height="512" alt="">
+          </div>
           <div class="book-page-copy">
             <h3></h3>
             <p></p>
           </div>
         </li>
       </template>
+      <div id="preview-actions" class="story-actions afterword-actions" hidden>
+        <button type="button" id="save-preview">Открыть и сохранить сказку</button>
+        <a class="start" href="#create">Вернуться к настройкам</a>
+      </div>
+      <div id="story-afterword">
         <aside class="story-moral" aria-labelledby="moral-title">
           <h3 id="moral-title">Чему учит сказка</h3>
           <p id="moral-text"></p>
@@ -117,6 +144,10 @@
           <h3>Попробуйте вместе</h3>
           <p id="discussion-activity"></p>
         </section>
+        <div class="story-actions afterword-actions">
+          <button type="button" id="continue-story" class="button-secondary">Продолжение с этим героем</button>
+        </div>
+      </div>
     </article>
   </main>
 </body>

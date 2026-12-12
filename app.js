@@ -12,6 +12,16 @@ const discussionQuestion = document.querySelector("#discussion-question");
 const discussionActivity = document.querySelector("#discussion-activity");
 const libraryEmpty = document.querySelector("#library-empty");
 const savedStories = document.querySelector("#saved-stories");
+const createSection = document.querySelector("#create");
+const previewActions = document.querySelector("#preview-actions");
+const afterword = document.querySelector("#story-afterword");
+const savePreview = document.querySelector("#save-preview");
+const continueStory = document.querySelector("#continue-story");
+const clearSequel = document.querySelector("#clear-sequel");
+const sequelNote = document.querySelector("#sequel-note");
+const sequelCaption = document.querySelector("#sequel-caption");
+let displayedBook = null;
+let previousTitle = "";
 
 const illustrations = [
   { file: "page-book.jpg", description: "Открытая книга, из которой поднимаются золотые звёзды." },
@@ -72,11 +82,13 @@ function saveStory(book) {
 }
 
 function updateCustomFields() {
-  const { hero, world, customHero, customWorld } = form.elements;
+  const { hero, world, lesson, customHero, customWorld, customTheme } = form.elements;
   customHero.disabled = hero.value !== "custom";
   customWorld.disabled = world.value !== "custom";
+  customTheme.disabled = lesson.value !== "custom";
   customHero.parentElement.hidden = customHero.disabled;
   customWorld.parentElement.hidden = customWorld.disabled;
+  customTheme.parentElement.hidden = customTheme.disabled;
 }
 
 form.addEventListener("change", updateCustomFields);
@@ -88,20 +100,32 @@ window.addEventListener("storage", (event) => {
 updateCustomFields();
 renderLibrary();
 
-function showStory({ title, paragraphs, moral, question, activity }, status = "") {
+function showStory(book, status = "", preview = false) {
+  const { title, paragraphs, moral, question, activity, settings } = book;
+  displayedBook = book;
   storyTitle.textContent = title;
   storyStatus.textContent = status;
   const words = paragraphs.join(" ").match(/\p{L}+(?:[-‑]\p{L}+)*/gu) ?? [];
   const wordForm = { one: "слово", few: "слова", many: "слов" };
   const wordUnit = wordForm[new Intl.PluralRules("ru").select(words.length)];
-  storyLength.textContent = `${paragraphs.length} страниц · ${words.length} ${wordUnit}`;
+  storyLength.textContent = preview
+    ? `Предпросмотр · страница 1 из ${paragraphs.length}`
+    : `${paragraphs.length} страниц · ${words.length} ${wordUnit}`;
 
-  const pages = paragraphs.map((text, index) => {
+  const pages = (preview ? paragraphs.slice(0, 1) : paragraphs).map((text, index) => {
     const page = pageTemplate.content.cloneNode(true);
     const illustration = index === paragraphs.length - 1 ? illustrations.at(-1) : illustrations[index];
     const picture = page.querySelector("img");
     picture.src = `./assets/${illustration.file}`;
     picture.alt = illustration.description;
+    if (settings) {
+      const art = page.querySelector(".book-art");
+      art.dataset.hero = settings.hero;
+      art.dataset.world = settings.world;
+      art.dataset.genre = settings.genre;
+      const foreground = settings.hero === "custom" ? "компас и карта" : heroes[settings.hero]?.kind;
+      if (foreground) picture.alt += ` На переднем плане — ${foreground}.`;
+    }
     page.querySelector("h3").textContent = `Страница ${index + 1}`;
     page.querySelector("p").textContent = text;
     return page;
@@ -110,13 +134,67 @@ function showStory({ title, paragraphs, moral, question, activity }, status = ""
   moralText.textContent = moral;
   discussionQuestion.textContent = question;
   discussionActivity.textContent = activity;
+  previewActions.hidden = !preview;
+  afterword.hidden = preview;
+  continueStory.hidden = !storyHeroSettings(book);
   story.hidden = false;
   story.focus({ preventScroll: true });
   story.scrollIntoView({ block: "start" });
 }
 
+function storyHeroSettings(book) {
+  if (book.settings) return book.settings;
+
+  // Books saved before sequels contain the hero in the first sentence.
+  const opening = book.paragraphs[0] ?? "";
+  const named = opening.match(/^Знакомьтесь, (.+?) — (.+?)\./u);
+  const kind = named?.[2] ?? opening.match(/^Знакомьтесь, это (.+?)\./u)?.[1];
+  if (!kind) return null;
+  const preset = Object.keys(heroes).find((key) => heroes[key].kind === kind);
+  return { hero: preset || "custom", heroName: named?.[1] ?? "", customHero: preset ? "" : kind };
+}
+
+continueStory.addEventListener("click", () => {
+  const settings = storyHeroSettings(displayedBook);
+  if (!settings) return;
+  const { hero, heroName, customHero, world, customWorld, genre, age, lesson } = settings;
+  for (const [field, value] of Object.entries({ hero, heroName, customHero, world, customWorld, genre, age })) {
+    if (value !== undefined) form.elements[field].value = value;
+  }
+  form.elements.lesson.value = lesson === "help" ? "turns" : "help";
+  form.elements.customTheme.value = "";
+  previousTitle = displayedBook.title;
+  sequelCaption.textContent = `Продолжение сказки «${previousTitle}». Выберите тему нового приключения.`;
+  sequelNote.hidden = false;
+  updateCustomFields();
+  createSection.focus({ preventScroll: true });
+  createSection.scrollIntoView({ block: "start" });
+});
+
+function endSequel() {
+  previousTitle = "";
+  sequelNote.hidden = true;
+}
+
+clearSequel.addEventListener("click", () => {
+  endSequel();
+  createSection.focus();
+});
+
+function openAndSave(book) {
+  showStory(book, saveStory(book));
+  endSequel();
+}
+
+savePreview.addEventListener("click", () => openAndSave(displayedBook));
+
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  const book = createStory(Object.fromEntries(new FormData(form)));
-  showStory(book, saveStory(book));
+  const settings = Object.fromEntries(new FormData(form));
+  const book = { ...createStory({ ...settings, previousTitle }), settings };
+  if (event.submitter?.value === "preview") {
+    showStory(book, "", true);
+  } else {
+    openAndSave(book);
+  }
 });
