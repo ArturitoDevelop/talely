@@ -51,7 +51,10 @@ const worlds = {
   },
 };
 
-function createStory({ hero, heroName = "", customHero = "", world, customWorld = "", length = "short", lesson = "help" }) {
+function createStory({
+  hero, heroName = "", customHero = "", world, customWorld = "",
+  length = "short", lesson = "help", genre = "bedtime",
+}) {
   const character = hero === "custom" ? { kind: customHero.trim() } : heroes[hero];
   const setting = worlds[world];
   const name = heroName.trim() || character.name;
@@ -62,9 +65,12 @@ function createStory({ hero, heroName = "", customHero = "", world, customWorld 
     : `Всё начинается ${setting.home}.`;
   const talent = character.talent ? ` ${name} ${character.talent}.` : "";
   const opening = `${introduction}${talent} ${place}`;
+  const isAdventure = genre === "adventure";
 
   if (lesson !== "help") {
-    const { title, start, dilemma, practice, extra, result, finish, moral, question, activity } = lessons[lesson];
+    const base = lessons[lesson];
+    const { title, start, dilemma, practice, extra, result, finish, moral, question, activity } =
+      isAdventure ? { ...base, ...base.adventure } : base;
     const paragraphs = [`${opening} ${start(name || character.kind)}`, dilemma, practice];
     if (length === "long") paragraphs.push(extra);
     paragraphs.push(result, finish);
@@ -73,8 +79,12 @@ function createStory({ hero, heroName = "", customHero = "", world, customWorld 
 
   const paragraphs = [
     `${opening} Однажды вечером раздаётся стук. За дверью ждёт ${setting.guest.toLowerCase()}. «${setting.problem}» Чашка на столе ещё тёплая, и уже пора готовиться ко сну. Но гостья так торопилась, что ей надо сперва перевести дух.`,
-    `У стола находится свободное место, и гостья присаживается. Теперь можно спокойно выслушать её и придумать, с чего начать. «Я рядом. Давай вместе! ${setting.task}» Вдвоём легче следить за дорогой. Один будет смотреть вперёд, а другой поможет заметить то, что скрывается в тени. И друзья отправляются в путь.`,
-    `${setting.detour} Приходится немного подождать. В темноте слышно, как кто-то рядом тихонько смеётся. Когда друзья двигаются дальше, идти уже легче. Тут дорожку пересекает длинная тень. «Подожди, я посмотрю», — говорит гостья. Подходит поближе, а там всего лишь крошечная веточка. Друзья обходят её и смеются громче. Сначала один помог другому, а теперь получилось наоборот.`,
+    isAdventure
+      ? `На пороге вспыхивают золотые следы. Гостья замечает, что они ведут в ту сторону, откуда она пришла. «Я рядом. Давай вместе! ${setting.task}» Друзья договариваются держаться рядом. Один ищет следующий след, а другой запоминает повороты. Последний огонёк у дверей гаснет, и пора отправляться за остальными.`
+      : `У стола находится свободное место, и гостья присаживается. Теперь можно спокойно выслушать её и придумать, с чего начать. «Я рядом. Давай вместе! ${setting.task}» Вдвоём легче следить за дорогой. Один будет смотреть вперёд, а другой поможет заметить то, что скрывается в тени. И друзья отправляются в путь.`,
+    isAdventure
+      ? `${setting.detour} Вдруг следы обрываются. Можно повернуть назад, но тут гостья замечает вдалеке слабое золотое мерцание. Друзья оглядываются на знакомый поворот и запоминают его, чтобы найти дорогу домой. Пока один ищет последние следы, другой внимательно смотрит вперёд. Так они находят короткий путь к цели.`
+      : `${setting.detour} Приходится немного подождать. В темноте слышно, как кто-то рядом тихонько смеётся. Когда друзья двигаются дальше, идти уже легче. Тут дорожку пересекает длинная тень. «Подожди, я посмотрю», — говорит гостья. Подходит поближе, а там всего лишь крошечная веточка. Друзья обходят её и смеются громче. Сначала один помог другому, а теперь получилось наоборот.`,
   ];
 
   if (length === "long") {
@@ -89,7 +99,7 @@ function createStory({ hero, heroName = "", customHero = "", world, customWorld 
   );
 
   return {
-    title: `${titleName} и ${setting.title}`,
+    title: `${titleName} и ${isAdventure ? "тайна золотых следов" : setting.title}`,
     paragraphs,
     moral: "Когда друг столкнулся с трудностью, можно выслушать его и предложить помощь. Вместе легче сделать первый шаг.",
     question: "Кому в сказке нужна помощь? Что друзья делают вместе?",

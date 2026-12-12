@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f8f4ed">
+  <meta name="theme-color" content="#e8cc92">
   <title>Лунная сказка</title>
   <link rel="stylesheet" href="styles.css">
   <script src="stories.js" defer></script>
@@ -24,7 +24,7 @@
       <div class="hero-text">
         <p class="eyebrow"><span aria-hidden="true">✦</span> Сказки на ночь</p>
         <h1 id="hero-title">Однажды<br> под луной</h1>
-        <p>Выберите героя, волшебный мир и то, чему научит сказка.</p>
+        <p>Выберите героя, волшебный мир, жанр и то, чему научит сказка.</p>
       </div>
     </section>
 
@@ -67,6 +67,12 @@
               <input id="custom-world" name="customWorld" type="text" maxlength="100" pattern=".*\S.*" placeholder="Например, бабушкин сад" required disabled>
             </div>
           </div>
+          <label>Жанр сказки
+            <select name="genre">
+              <option value="bedtime">Сказка на ночь</option>
+              <option value="adventure">Приключения</option>
+            </select>
+          </label>
           <label>Чему научит сказка?
             <select name="lesson">
               <optgroup label="Полезные привычки">
