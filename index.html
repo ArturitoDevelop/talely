@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f4ed">
+  <title>Лунная сказка</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="stories.js" defer></script>
+  <script src="lessons.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="layout">
+    <header class="masthead">
+      <a class="brand" href="./index.html"><span aria-hidden="true">☾</span> Лунная сказка</a>
+      <nav class="masthead-nav" aria-label="Разделы">
+        <a class="start" href="#create">Создать сказку</a>
+        <a class="start" href="#library">Мои сказки</a>
+      </nav>
+    </header>
+
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-text">
+        <p class="eyebrow"><span aria-hidden="true">✦</span> Сказки на ночь</p>
+        <h1 id="hero-title">Однажды<br> под луной</h1>
+        <p>Выберите героя, волшебный мир и то, чему научит сказка.</p>
+      </div>
+    </section>
+
+    <section id="create" class="card" aria-labelledby="create-title">
+      <h2 id="create-title">Придумать сказку</h2>
+      <form id="story-form">
+        <fieldset>
+          <legend>Кто главный герой?</legend>
+          <div class="choices">
+            <label><input type="radio" name="hero" value="fox" checked><span><span aria-hidden="true">🦊</span> Лисёнок</span></label>
+            <label><input type="radio" name="hero" value="rabbit"><span><span aria-hidden="true">🐰</span> Зайчонок</span></label>
+            <label><input type="radio" name="hero" value="dragon"><span><span aria-hidden="true">🐉</span> Дракончик</span></label>
+            <label><input type="radio" name="hero" value="dinosaur"><span><span aria-hidden="true">🦕</span> Динозаврик</span></label>
+            <label><input type="radio" name="hero" value="cat"><span><span aria-hidden="true">🐱</span> Котёнок</span></label>
+            <label><input type="radio" name="hero" value="hedgehog"><span><span aria-hidden="true">🦔</span> Ёжик</span></label>
+            <label><input type="radio" name="hero" value="bear"><span><span aria-hidden="true">🐻</span> Медвежонок</span></label>
+            <label><input type="radio" name="hero" value="robot"><span><span aria-hidden="true">🤖</span> Робот</span></label>
+            <label><input type="radio" name="hero" value="owl"><span><span aria-hidden="true">🦉</span> Совёнок</span></label>
+            <label><input type="radio" name="hero" value="astronaut"><span><span aria-hidden="true">🧑‍🚀</span> Космонавт</span></label>
+            <label><input type="radio" name="hero" value="custom"><span><span aria-hidden="true">✎</span> Свой герой</span></label>
+          </div>
+          <label class="custom-hero" hidden>Кого добавить в сказку?
+            <input name="customHero" type="text" maxlength="65" pattern=".*\S.*" placeholder="Например, фея с серебряными крыльями" required disabled>
+          </label>
+        </fieldset>
+        <div class="fields">
+          <label>Имя героя <small>по желанию</small>
+            <input name="heroName" type="text" maxlength="40" placeholder="Например, Рыжик" autocomplete="off">
+          </label>
+          <div>
+            <label for="world">Где всё происходит?</label>
+            <select id="world" name="world">
+              <option value="forest">Волшебный лес</option>
+              <option value="island">Остров в облаках</option>
+              <option value="sea">Подводное царство</option>
+              <option value="custom">Своё место действия</option>
+            </select>
+            <div class="custom-world" hidden>
+              <label for="custom-world">Название или описание места</label>
+              <input id="custom-world" name="customWorld" type="text" maxlength="100" pattern=".*\S.*" placeholder="Например, бабушкин сад" required disabled>
+            </div>
+          </div>
+          <label>Чему научит сказка?
+            <select name="lesson">
+              <optgroup label="Полезные привычки">
+                <option value="teeth">Чистить зубы</option>
+                <option value="hands">Мыть руки</option>
+                <option value="toys">Убирать игрушки</option>
+                <option value="sleep">Готовиться ко сну вовремя</option>
+              </optgroup>
+              <optgroup label="Общение и дружба">
+                <option value="help">Помогать другим</option>
+                <option value="turns">Договариваться и играть по очереди</option>
+              </optgroup>
+            </select>
+          </label>
+        </div>
+        <button type="submit"><span aria-hidden="true">✦</span> Создать сказку</button>
+      </form>
+    </section>
+
+    <section id="library" class="card" aria-labelledby="library-title">
+      <h2 id="library-title">Мои сказки</h2>
+      <p id="library-empty">Здесь появятся сказки, которые вы создадите в этом браузере.</p>
+      <ul id="saved-stories" class="saved-stories" hidden></ul>
+    </section>
+
+    <article id="story" class="card story" aria-labelledby="story-title" tabindex="-1" hidden>
+      <h2 id="story-title"></h2>
+      <p id="story-length" class="story-length"></p>
+      <div id="story-status" class="story-status" role="status"></div>
+      <ol id="book-pages" class="book-pages" aria-label="Страницы сказки"></ol>
+      <template id="book-page-template">
+        <li class="book-page">
+          <img width="512" height="512" alt="">
+          <div class="book-page-copy">
+            <h3></h3>
+            <p></p>
+          </div>
+        </li>
+      </template>
+        <aside class="story-moral" aria-labelledby="moral-title">
+          <h3 id="moral-title">Чему учит сказка</h3>
+          <p id="moral-text"></p>
+        </aside>
+        <section class="story-discussion" aria-labelledby="discussion-title">
+          <h3 id="discussion-title">Поговорите с ребёнком</h3>
+          <p id="discussion-question"></p>
+          <h3>Попробуйте вместе</h3>
+          <p id="discussion-activity"></p>
+        </section>
+    </article>
+  </main>
+</body>
+</html>
