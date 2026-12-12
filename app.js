@@ -109,7 +109,7 @@ function showStory(book, status = "", preview = false) {
   const wordForm = { one: "слово", few: "слова", many: "слов" };
   const wordUnit = wordForm[new Intl.PluralRules("ru").select(words.length)];
   storyLength.textContent = preview
-    ? `Предпросмотр · страница 1 из ${paragraphs.length}`
+    ? "Предпросмотр"
     : `${paragraphs.length} страниц · ${words.length} ${wordUnit}`;
 
   const pages = (preview ? paragraphs.slice(0, 1) : paragraphs).map((text, index) => {
@@ -126,8 +126,8 @@ function showStory(book, status = "", preview = false) {
       const foreground = settings.hero === "custom" ? "компас и карта" : heroes[settings.hero]?.kind;
       if (foreground) picture.alt += ` На переднем плане — ${foreground}.`;
     }
-    page.querySelector("h3").textContent = `Страница ${index + 1}`;
     page.querySelector("p").textContent = text;
+    page.querySelector(".page-number").textContent = String(index + 1);
     return page;
   });
   bookPages.replaceChildren(...pages);
