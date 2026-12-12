@@ -157,8 +157,8 @@ function storyHeroSettings(book) {
 continueStory.addEventListener("click", () => {
   const settings = storyHeroSettings(displayedBook);
   if (!settings) return;
-  const { hero, heroName, customHero, world, customWorld, genre, age, lesson } = settings;
-  for (const [field, value] of Object.entries({ hero, heroName, customHero, world, customWorld, genre, age })) {
+  const { hero, heroName, customHero, world, customWorld, genre, lesson } = settings;
+  for (const [field, value] of Object.entries({ hero, heroName, customHero, world, customWorld, genre })) {
     if (value !== undefined) form.elements[field].value = value;
   }
   form.elements.lesson.value = lesson === "help" ? "turns" : "help";

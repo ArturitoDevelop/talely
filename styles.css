@@ -68,8 +68,7 @@ legend { margin-bottom: 10px; padding: 0; }
 .hero-choice input:focus-visible + span, :focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
 .custom-choice { display: block; width: fit-content; margin-top: 8px; }
 .custom-choice > span { border-style: dashed; background: transparent; color: var(--ink-accent); }
-.fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
-.lesson-field { grid-column: span 2; }
+.fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1.2fr); gap: 16px; margin-bottom: 24px; }
 .fields > * { min-width: 0; }
 .fields label { display: block; }
 .custom-hero:not([hidden]) { display: block; max-width: 430px; font-size: 14px; font-weight: 650; }
@@ -156,7 +155,6 @@ button span { margin-right: 5px; color: #f7d590; }
   .card { margin-top: 16px; border-radius: 16px; }
   .fields, .book-page { grid-template-columns: minmax(0, 1fr); }
   .fields { gap: 13px; }
-  .lesson-field { grid-column: auto; }
   .story-actions button { width: 100%; }
   .book-art { justify-self: center; }
 }
