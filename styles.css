@@ -25,7 +25,52 @@ body {
     linear-gradient(90deg, #d8bc92, #ead7b4 22%, #ead7b4 78%, #d8bc92);
 }
 a { color: inherit; }
-.layout { width: min(1280px, calc(100% - clamp(24px, 6vw, 96px))); margin: auto; padding-bottom: clamp(36px, 6vw, 72px); }
+.paper-sky {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: #a87343;
+}
+.paper-sky span {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: min(var(--size), 26vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(var(--angle, 0deg));
+}
+.sky-star {
+  opacity: .46;
+  background: currentColor;
+  clip-path: polygon(50% 0, 60% 39%, 100% 50%, 60% 61%, 50% 100%, 40% 61%, 0 50%, 40% 39%);
+}
+.sky-crescent {
+  opacity: .37;
+  border-radius: 50%;
+  background: currentColor;
+  mask-image: radial-gradient(circle at 69% 29%, transparent 0 51%, #000 53%);
+}
+.sky-moon {
+  opacity: .35;
+  border: 1px solid #b98652;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 38%, #cf9e68 0 12%, transparent 14%),
+    radial-gradient(circle at 64% 57%, #d7ad79 0 16%, transparent 18%),
+    radial-gradient(circle at 48% 76%, #d1a26f 0 8%, transparent 10%),
+    linear-gradient(130deg, #fff5d5, #e0b47f);
+}
+.paper-sky .sky-cloud {
+  aspect-ratio: 2.2;
+  opacity: .63;
+  background:
+    radial-gradient(ellipse at 50% 50%, #fff1d2 0 68%, transparent 72%) 36% 0 / 44% 88% no-repeat,
+    radial-gradient(ellipse at 50% 50%, #fff1d2 0 67%, transparent 71%) 76% 34% / 34% 72% no-repeat,
+    radial-gradient(ellipse at 50% 50%, #fff1d2 0 66%, transparent 70%) 0 63% / 39% 61% no-repeat,
+    radial-gradient(ellipse at 50% 50%, #fff1d2 0 68%, transparent 72%) bottom / 100% 54% no-repeat;
+}
+.layout { position: relative; width: min(1280px, calc(100% - clamp(24px, 6vw, 96px))); margin: auto; padding-bottom: clamp(36px, 6vw, 72px); }
 .masthead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 18px; padding: 18px 0; }
 .brand, .start { text-decoration: none; }
 .brand { display: flex; align-items: center; gap: 9px; font: 700 22px/1.2 Georgia, serif; }
@@ -51,7 +96,7 @@ h1 { margin: 12px 0 16px; font-size: clamp(3rem, 6vw, 5rem); line-height: .98; f
 .card {
   margin: 24px 0 0;
   padding: clamp(16px, 4vw, 44px);
-  background: var(--paper-grain), linear-gradient(125deg, #fff6e2, #fcf1da 62%, #f4e3c4);
+  background: var(--paper-grain), linear-gradient(125deg, #fff6e2f2, #fcf1dae6 62%, #f4e3c4db);
   border: 1px solid #c9955d70;
   border-radius: 22px;
   box-shadow: inset 0 0 30px #a06a2217, 0 6px 24px #67421d12;
@@ -143,6 +188,7 @@ button span { margin-right: 5px; color: #f7d590; }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 680px) {
+  .paper-sky .sky-cloud:first-child { left: 89%; top: 78px; width: 68px; }
   .masthead { padding: 12px 0; }
   .brand { font-size: 19px; }
   .masthead-nav { justify-content: flex-start; }
