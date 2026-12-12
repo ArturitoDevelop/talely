@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#e8cc92">
+  <meta name="theme-color" content="#ead7b4">
   <title>Лунная сказка</title>
   <link rel="stylesheet" href="styles.css">
   <script src="stories.js" defer></script>
@@ -34,18 +34,13 @@
         <fieldset>
           <legend>Кто главный герой?</legend>
           <div class="choices">
-            <label><input type="radio" name="hero" value="fox" checked><span><span aria-hidden="true">🦊</span> Лисёнок</span></label>
-            <label><input type="radio" name="hero" value="rabbit"><span><span aria-hidden="true">🐰</span> Зайчонок</span></label>
-            <label><input type="radio" name="hero" value="dragon"><span><span aria-hidden="true">🐉</span> Дракончик</span></label>
-            <label><input type="radio" name="hero" value="dinosaur"><span><span aria-hidden="true">🦕</span> Динозаврик</span></label>
-            <label><input type="radio" name="hero" value="cat"><span><span aria-hidden="true">🐱</span> Котёнок</span></label>
-            <label><input type="radio" name="hero" value="hedgehog"><span><span aria-hidden="true">🦔</span> Ёжик</span></label>
-            <label><input type="radio" name="hero" value="bear"><span><span aria-hidden="true">🐻</span> Медвежонок</span></label>
-            <label><input type="radio" name="hero" value="robot"><span><span aria-hidden="true">🤖</span> Робот</span></label>
-            <label><input type="radio" name="hero" value="owl"><span><span aria-hidden="true">🦉</span> Совёнок</span></label>
-            <label><input type="radio" name="hero" value="astronaut"><span><span aria-hidden="true">🧑‍🚀</span> Космонавт</span></label>
-            <label><input type="radio" name="hero" value="custom"><span><span aria-hidden="true">✎</span> Свой герой</span></label>
+            <label class="hero-choice"><input type="radio" name="hero" value="fox" checked><span><span aria-hidden="true">🦊</span> Лисёнок</span></label>
+            <label class="hero-choice"><input type="radio" name="hero" value="rabbit"><span><span aria-hidden="true">🐰</span> Зайчонок</span></label>
+            <label class="hero-choice"><input type="radio" name="hero" value="dragon"><span><span aria-hidden="true">🐉</span> Дракончик</span></label>
+            <label class="hero-choice"><input type="radio" name="hero" value="dinosaur"><span><span aria-hidden="true">🦕</span> Динозаврик</span></label>
+            <label class="hero-choice"><input type="radio" name="hero" value="cat"><span><span aria-hidden="true">🐱</span> Котёнок</span></label>
           </div>
+          <label class="hero-choice custom-choice"><input type="radio" name="hero" value="custom"><span><span aria-hidden="true">✎</span> Свой герой</span></label>
           <label class="custom-hero" hidden>Кого добавить в сказку?
             <input name="customHero" type="text" maxlength="65" pattern=".*\S.*" placeholder="Например, фея с серебряными крыльями" required disabled>
           </label>
