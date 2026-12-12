@@ -11,6 +11,8 @@ const heroes = {
 const worlds = {
   forest: {
     home: "в волшебном лесу, в домике под корнями старой сосны",
+    arrival: "Тропинка приводит в волшебный лес, к домику под старой сосной.",
+    sequel: "Светлячки снова зажигают огоньки вдоль тропы. Теперь ежата знают дорогу домой даже в сумерках.",
     guest: "Сова",
     problem: "У тропы погасли фонарики, и ежата не могли найти дорогу домой.",
     task: "Давай позовём светлячков. Они знают каждый поворот этой тропы.",
@@ -20,6 +22,8 @@ const worlds = {
   },
   island: {
     home: "на острове в облаках, где по утрам пахло дождём и ванилью",
+    arrival: "Новая дорога ведёт на остров в облаках, где пахнет дождём и ванилью.",
+    sequel: "Бубенчик снова звенит у облачного причала. Самое маленькое облачко подплывает первым. На этот раз оно уже знает дорогу.",
     guest: "Ласточка",
     problem: "Ветер унёс колокольчик. Без его звона вечерние облака не знали, где причалить.",
     task: "На мачте нашего кораблика висит бубенчик. Попробуем позвать облака его звоном.",
@@ -29,6 +33,8 @@ const worlds = {
   },
   sea: {
     home: "в подводном царстве, в домике из перламутровых ракушек",
+    arrival: "Путь уходит под воду, к домику из перламутровых ракушек.",
+    sequel: "Жемчужина снова сияет на башне. Рыбки плывут вдоль светлой полосы и машут плавниками всем, кого встречают.",
     guest: "Черепаха",
     problem: "Течение унесло жемчужину, которая освещала дорогу рыбкам до самого дома.",
     task: "Спросим у краба, куда текла вода. С его камня видно всю бухту.",
@@ -37,6 +43,7 @@ const worlds = {
     title: "жемчужина глубин",
   },
   custom: {
+    sequel: "После праздника фонарики всё ещё висят вдоль дорожки. Мышка оставила один у двери, и по вечерам он загорается первым.",
     guest: "Мышка",
     problem: "У меня рассыпались фонарики. Я несла их, чтобы осветить праздник.",
     task: "Пройдём туда, откуда ты пришла, и поищем их вместе.",
@@ -46,42 +53,65 @@ const worlds = {
   },
 };
 
+function sequelOpening(source, world, customWorld) {
+  const hasTitle = (title) => title && source.title.endsWith(` и ${title}`);
+  const previousPlot = [...Object.values(lessons), ...customThemes, openTheme].find(
+    (plot) => hasTitle(plot.title) || hasTitle(plot.adventure?.title),
+  );
+  const previousWorld = Object.values(worlds).find((setting) => hasTitle(setting.title))
+    ?? (hasTitle("тайна золотых следов") ? worlds[source.world] : undefined);
+  const echo = previousPlot?.sequel ?? previousWorld?.sequel
+    ?? "Утром всё идёт своим чередом. За окном уже светло, а за дверью слышатся знакомые шаги.";
+  const changedPlace = source.world && (
+    world !== source.world || (world === "custom" && customWorld.trim() !== source.customWorld?.trim())
+  );
+  if (!changedPlace) return echo;
+
+  const arrival = world === "custom"
+    ? `Потом на карте появляется новая остановка — ${customWorld.trim()}.`
+    : worlds[world].arrival;
+  return `${echo} ${arrival}`;
+}
+
 function createStory({
   hero, heroName = "", customHero = "", world, customWorld = "",
   length = "short", lesson = "help", genre = "bedtime",
-  customTheme = "", previousTitle = "",
+  customTheme = "", sequelSource = null,
 }) {
   const character = hero === "custom" ? { kind: customHero.trim() } : heroes[hero];
   const setting = worlds[world];
   const name = heroName.trim() || character.name;
+  const actor = name || character.kind;
   const titleName = name || character.kind.charAt(0).toLocaleUpperCase("ru") + character.kind.slice(1);
   const introduction = name ? `Знакомьтесь, ${name} — ${character.kind}.` : `Знакомьтесь, это ${character.kind}.`;
   const place = world === "custom"
     ? `Всё начинается здесь — ${customWorld.trim()}.`
     : `Всё начинается ${setting.home}.`;
   const talent = character.talent ? ` ${name} ${character.talent}.` : "";
-  const returnLine = previousTitle
-    ? ` После сказки «${previousTitle}» начинается новая история.`
-    : "";
-  const opening = `${introduction}${talent} ${place}${returnLine}`;
+  const opening = sequelSource
+    ? sequelOpening(sequelSource, world, customWorld)
+    : `${introduction}${talent} ${place}`;
   const isAdventure = genre === "adventure";
 
   if (lesson === "custom") {
-    return createCustomThemeStory({ theme: customTheme.trim(), opening, titleName, isAdventure });
+    return createCustomThemeStory({
+      theme: customTheme.trim(), opening, titleName, actor, isAdventure,
+      isSequel: Boolean(sequelSource),
+    });
   }
 
   if (lesson !== "help") {
     const base = lessons[lesson];
     const { title, start, dilemma, practice, extra, result, finish, moral, question, activity } =
       isAdventure ? { ...base, ...base.adventure } : base;
-    const paragraphs = [`${opening} ${start(name || character.kind)}`, dilemma, practice];
+    const paragraphs = [`${opening} ${start(actor)}`, dilemma, practice];
     if (length === "long") paragraphs.push(extra);
     paragraphs.push(result, finish);
     return { title: `${titleName} и ${title}`, paragraphs, moral, question, activity };
   }
 
   const paragraphs = [
-    `${opening} Однажды вечером раздаётся стук. За дверью ждёт ${setting.guest.toLowerCase()}. «${setting.problem}» Чашка на столе ещё тёплая, и уже пора готовиться ко сну. Но гостья так торопилась, что ей надо сперва перевести дух.`,
+    `${opening} Однажды вечером ${actor} слышит стук. За дверью ждёт ${setting.guest.toLowerCase()}. «${setting.problem}» Чашка на столе ещё тёплая, и уже пора готовиться ко сну. Но гостья так торопилась, что ей надо сперва перевести дух.`,
     isAdventure
       ? `На пороге вспыхивают золотые следы. Гостья замечает, что они ведут в ту сторону, откуда она пришла. «Я рядом. Давай вместе! ${setting.task}» Друзья договариваются держаться рядом. Один ищет следующий след, а другой запоминает повороты. Последний огонёк у дверей гаснет, и пора отправляться за остальными.`
       : `У стола находится свободное место, и гостья присаживается. Теперь можно спокойно выслушать её и придумать, с чего начать. «Я рядом. Давай вместе! ${setting.task}» Вдвоём легче следить за дорогой. Один будет смотреть вперёд, а другой поможет заметить то, что скрывается в тени. И друзья отправляются в путь.`,

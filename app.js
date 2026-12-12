@@ -21,7 +21,7 @@ const clearSequel = document.querySelector("#clear-sequel");
 const sequelNote = document.querySelector("#sequel-note");
 const sequelCaption = document.querySelector("#sequel-caption");
 let displayedBook = null;
-let previousTitle = "";
+let sequelSource = null;
 
 const illustrations = [
   { file: "page-book.jpg", description: "Открытая книга, из которой поднимаются золотые звёзды." },
@@ -151,7 +151,12 @@ function storyHeroSettings(book) {
   const kind = named?.[2] ?? opening.match(/^Знакомьтесь, это (.+?)\./u)?.[1];
   if (!kind) return null;
   const preset = Object.keys(heroes).find((key) => heroes[key].kind === kind);
-  return { hero: preset || "custom", heroName: named?.[1] ?? "", customHero: preset ? "" : kind };
+  const customWorld = opening.match(/Всё начинается здесь — (.+?)\./u)?.[1];
+  const world = customWorld ? "custom" : Object.keys(worlds).find((key) => {
+    const { home } = worlds[key];
+    return home && opening.includes(home);
+  });
+  return { hero: preset || "custom", heroName: named?.[1] ?? "", customHero: preset ? "" : kind, world, customWorld };
 }
 
 continueStory.addEventListener("click", () => {
@@ -163,8 +168,8 @@ continueStory.addEventListener("click", () => {
   }
   form.elements.lesson.value = lesson === "help" ? "turns" : "help";
   form.elements.customTheme.value = "";
-  previousTitle = displayedBook.title;
-  sequelCaption.textContent = `Продолжение сказки «${previousTitle}». Выберите тему нового приключения.`;
+  sequelSource = { ...settings, title: displayedBook.title };
+  sequelCaption.textContent = `Продолжение сказки «${sequelSource.title}». Выберите тему нового приключения.`;
   sequelNote.hidden = false;
   updateCustomFields();
   createSection.focus({ preventScroll: true });
@@ -172,7 +177,7 @@ continueStory.addEventListener("click", () => {
 });
 
 function endSequel() {
-  previousTitle = "";
+  sequelSource = null;
   sequelNote.hidden = true;
 }
 
@@ -191,7 +196,7 @@ savePreview.addEventListener("click", () => openAndSave(displayedBook));
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   const settings = Object.fromEntries(new FormData(form));
-  const book = { ...createStory({ ...settings, previousTitle }), settings };
+  const book = { ...createStory({ ...settings, sequelSource }), settings };
   if (event.submitter?.value === "preview") {
     showStory(book, "", true);
   } else {
