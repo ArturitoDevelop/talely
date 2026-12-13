@@ -232,12 +232,12 @@ export function createTalelyServer({
       }
       if (req.method !== "POST") return json(res, 405, { error: "Метод не поддерживается." });
       if (!crossOrigin && ![`http://${host}`, `https://${host}`].includes(origin)) {
-        return json(res, 403, { error: "Откройте рисование из приложения Talely." });
+        return json(res, 403, { error: "Откройте генерацию из приложения Talely." });
       }
       if (accessDigest && !timingSafeEqual(accessDigest, hash(req.headers["x-talely-access"] ?? ""))) {
-        return json(res, 401, { error: "Проверьте код доступа к рисованию." });
+        return json(res, 401, { error: isStory ? "Проверьте код доступа к генерации сказки." : "Проверьте код доступа к рисованию." });
       }
-      if (!apiKey) return json(res, 503, { error: "Сервер рисования ещё не настроен." });
+      if (!apiKey) return json(res, 503, { error: "Сервер генерации ещё не настроен." });
       if (!req.headers["content-type"]?.startsWith("application/json")) {
         return json(res, 415, { error: "Неверный формат запроса." });
       }
