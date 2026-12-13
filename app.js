@@ -31,6 +31,8 @@ const nameLabel = document.querySelector("#name-label");
 const submitButtons = form.querySelectorAll('button[type="submit"]');
 const storyAccess = document.querySelector("#story-access");
 const generationStatus = document.querySelector("#generation-status");
+const generationProgress = document.querySelector("#generation-progress");
+const generationError = document.querySelector("#generation-error");
 const storyEndpoint = location.origin === document.querySelector('meta[name="talely-illustration-api"]').dataset.origin
   ? "https://talely-illustrations.onrender.com/api/stories" : "./api/stories";
 const printActions = document.querySelector("#print-actions");
@@ -53,6 +55,13 @@ let sequelSource = null;
 let draftPortrait = "";
 let photoVersion = 0;
 let generating = false;
+const generationSteps = [
+  "Собираем героев сказки…",
+  "Придумываем волшебное место…",
+  "Сочиняем приключение и добрый урок…",
+  "Раскладываем историю по пяти страницам…",
+  "Готовим сказку к чтению…",
+];
 
 const illustrations = [
   { file: "page-book.jpg", description: "Открытая книга, из которой поднимаются золотые звёзды." },
@@ -409,13 +418,20 @@ form.addEventListener("submit", async (event) => {
   const preview = event.submitter?.value === "preview";
   const access = storyAccess.value.trim();
   if (!/^[\x21-\x7e]{16,128}$/.test(access)) {
-    generationStatus.textContent = "Введите код доступа к генерации.";
+    generationError.textContent = "Введите код доступа к генерации.";
     storyAccess.focus();
     return;
   }
   generating = true;
   updateCustomFields();
-  generationStatus.textContent = "Сочиняем сказку. Это может занять до минуты…";
+  generationError.textContent = "";
+  generationProgress.hidden = false;
+  let step = 0;
+  generationStatus.textContent = generationSteps[step];
+  const progressTimer = setInterval(() => {
+    step = (step + 1) % generationSteps.length;
+    generationStatus.textContent = generationSteps[step];
+  }, 4500);
   try {
     const response = await fetch(storyEndpoint, {
       method: "POST",
@@ -428,12 +444,14 @@ form.addEventListener("submit", async (event) => {
     const book = { ...result.book, settings };
     if (settings.hero === "child") book.portrait = draftPortrait;
     sceneAccess.value = access;
-    generationStatus.textContent = "";
+    generationError.textContent = "";
     if (preview) showStory(book, "", true);
     else openAndSave(book);
   } catch (error) {
-    generationStatus.textContent = error.message || "Не удалось сочинить сказку. Попробуйте ещё раз.";
+    generationError.textContent = error.message || "Не удалось сочинить сказку. Попробуйте ещё раз.";
   } finally {
+    clearInterval(progressTimer);
+    generationProgress.hidden = true;
     generating = false;
     updateCustomFields();
   }
