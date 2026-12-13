@@ -13,7 +13,8 @@ const mimeTypes = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg",
 };
-const imageEditUrl = "https://api.openai.com/v1/images/edits";
+const openAiUrl = "https://api.openai.com/v1";
+const imageModel = "gpt-image-2.6-flare";
 const jpegPattern = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/;
 const maxBodyBytes = 2_100_000;
 const worldsForArt = {
@@ -30,6 +31,52 @@ function json(res, status, data) {
 
 function hash(value) {
   return createHash("sha256").update(value).digest();
+}
+
+async function reportOpenAiError(response, operation) {
+  const { error } = await response.json().catch(() => ({})) ?? {};
+  const { status } = response;
+  const code = error?.code;
+  const diagnostic = typeof code === "string" && /^[a-z0-9_]{1,60}$/.test(code) ? code : "unknown";
+  const requestId = response.headers.get("x-request-id");
+  console.warn("OpenAI request failed", {
+    operation, status, code: diagnostic,
+    requestId: /^req_[a-z0-9]{1,80}$/i.test(requestId ?? "") ? requestId : undefined,
+  });
+
+  if (status === 401) return "OpenAI отклонил API-ключ. Проверьте ключ проекта в настройках Render.";
+  if (["billing_hard_limit_reached", "credit_balance_exhausted", "insufficient_quota"].includes(code)
+      || error?.type === "insufficient_quota") {
+    return "OpenAI сообщает, что у проекта закончилась квота. Проверьте баланс и лимиты проекта OpenAI.";
+  }
+  if (diagnostic.endsWith("_spend_limit_exceeded")) return "Достигнут лимит расходов проекта OpenAI.";
+  if (["moderation_blocked", "safety_violations", "content_policy_violation"].includes(code)) {
+    return "OpenAI отклонил фото или сцену при проверке содержимого.";
+  }
+  if (code === "unsupported_country_region_territory") return "OpenAI сообщил, что регион сервера не поддерживается.";
+  if (["invalid_image", "invalid_image_format", "image_parse_error"].includes(code)) {
+    return "OpenAI не смог прочитать фото. Попробуйте загрузить другое изображение в формате JPG или PNG.";
+  }
+  if (status === 403 || status === 404 || code === "model_not_found") {
+    return "У проекта OpenAI нет доступа к модели иллюстраций. Проверьте настройки проекта и верификацию организации.";
+  }
+  if (status === 429) return "OpenAI ограничил частоту запросов. Подождите и попробуйте ещё раз.";
+  if (status >= 500) return "Сервис OpenAI временно недоступен. Попробуйте чуть позже.";
+  return `OpenAI отклонил запрос рисования (HTTP ${status}, код ${diagnostic}).`;
+}
+
+async function checkOpenAiModel(apiKey) {
+  if (!apiKey) return;
+  try {
+    const response = await fetch(`${openAiUrl}/models/${imageModel}`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.ok) console.info("OpenAI model lookup succeeded", { model: imageModel });
+    else await reportOpenAiError(response, "model lookup");
+  } catch {
+    console.warn("OpenAI model lookup could not connect");
+  }
 }
 
 async function readJson(req) {
@@ -69,7 +116,7 @@ function buildEdit({ scene, world, reference }, portraitBytes, referenceBytes) {
     `<story_scene>\n${scene}\n</story_scene>`,
   ].join("\n\n");
   const form = new FormData();
-  form.set("model", "gpt-image-2.6-flare");
+  form.set("model", imageModel);
   form.set("size", "1024x1024");
   form.set("quality", "medium");
   form.set("output_format", "jpeg");
@@ -153,13 +200,13 @@ export function createTalelyServer({
       attempts++;
       drawing = true;
       try {
-        const response = await requestImage(imageEditUrl, {
+        const response = await requestImage(`${openAiUrl}/images/edits`, {
           method: "POST",
           headers: { Authorization: `Bearer ${apiKey}` },
           body: buildEdit({ scene, world: payload.world, reference }, portrait, reference),
           signal: AbortSignal.timeout(180_000),
         });
-        if (!response.ok) return json(res, 502, { error: "Сервис рисования не принял запрос." });
+        if (!response.ok) return json(res, 502, { error: await reportOpenAiError(response, "image edit") });
         const encoded = (await response.json()).data?.[0]?.b64_json;
         const image = typeof encoded === "string" ? `data:image/jpeg;base64,${encoded}` : "";
         if (!jpegBytes(image, 1_600_000)) throw new Error("Missing JPEG image");
@@ -208,7 +255,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     throw new Error("TALELY_FRONTEND_ORIGIN must be an HTTPS origin without a path");
   }
   if (!Number.isSafeInteger(imageLimit) || imageLimit < 1) throw new Error("Invalid demo image limit");
-  createTalelyServer({ apiKey: process.env.OPENAI_API_KEY, password, accessCode, frontendOrigin, imageLimit }).listen(port, host, () => {
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
+  createTalelyServer({ apiKey, password, accessCode, frontendOrigin, imageLimit }).listen(port, host, () => {
     console.log(`Talely listening at http://${host}:${port}`);
+    checkOpenAiModel(apiKey);
   });
 }
