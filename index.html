@@ -131,10 +131,14 @@
             </div>
           </div>
         </div>
+        <label id="story-access-label">Код доступа к генерации
+          <input id="story-access" type="password" maxlength="128" autocomplete="off" spellcheck="false">
+        </label>
         <div class="story-actions">
           <button type="submit" disabled>Создать сказку <span aria-hidden="true">✦</span></button>
           <button class="button-secondary" type="submit" value="preview" disabled>Посмотреть первую страницу</button>
         </div>
+        <p id="generation-status" class="form-status" role="status"></p>
       </form>
     </section>
 

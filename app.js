@@ -29,6 +29,10 @@ const photoStatus = document.querySelector("#photo-status");
 const nameOptional = document.querySelector("#name-optional");
 const nameLabel = document.querySelector("#name-label");
 const submitButtons = form.querySelectorAll('button[type="submit"]');
+const storyAccess = document.querySelector("#story-access");
+const generationStatus = document.querySelector("#generation-status");
+const storyEndpoint = location.origin === document.querySelector('meta[name="talely-illustration-api"]').dataset.origin
+  ? "https://talely-illustrations.onrender.com/api/stories" : "./api/stories";
 const printActions = document.querySelector("#print-actions");
 const downloadBook = document.querySelector("#download-book");
 const printStatus = document.querySelector("#print-status");
@@ -48,6 +52,7 @@ let returnTarget = createSection;
 let sequelSource = null;
 let draftPortrait = "";
 let photoVersion = 0;
+let generating = false;
 
 const illustrations = [
   { file: "page-book.jpg", description: "Открытая книга, из которой поднимаются золотые звёзды." },
@@ -157,7 +162,7 @@ function updateCustomFields() {
   heroName.placeholder = isChild ? "Имя ребёнка" : "Например, Рыжик";
   nameLabel.textContent = isChild ? "Имя ребёнка" : "Имя героя";
   nameOptional.hidden = isChild;
-  for (const button of submitButtons) button.disabled = false;
+  for (const button of submitButtons) button.disabled = generating;
   customHero.disabled = hero.value !== "custom";
   customWorld.disabled = world.value !== "custom";
   customTheme.disabled = lesson.value !== "custom";
@@ -395,17 +400,42 @@ function openAndSave(book) {
 
 savePreview.addEventListener("click", () => openAndSave(displayedBook));
 
-form.addEventListener("submit", (event) => {
+form.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (generating) return;
   returnTarget = createSection;
   const settings = Object.fromEntries(new FormData(form));
   if (settings.hero === "child" && (!draftPortrait || !settings.heroName.trim())) return;
-  const book = { ...createStory({ ...settings, sequelSource }), settings };
-  if (settings.hero === "child") book.portrait = draftPortrait;
-  if (event.submitter?.value === "preview") {
-    showStory(book, "", true);
-  } else {
-    openAndSave(book);
+  const preview = event.submitter?.value === "preview";
+  const access = storyAccess.value.trim();
+  if (!/^[\x21-\x7e]{16,128}$/.test(access)) {
+    generationStatus.textContent = "Введите код доступа к генерации.";
+    storyAccess.focus();
+    return;
+  }
+  generating = true;
+  updateCustomFields();
+  generationStatus.textContent = "Сочиняем сказку. Это может занять до минуты…";
+  try {
+    const response = await fetch(storyEndpoint, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-Talely-Access": access },
+      body: JSON.stringify({ settings, sequel: sequelSource }),
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result?.book) throw new Error(result?.error || "Не удалось связаться с сервером сказок.");
+    const book = { ...result.book, settings };
+    if (settings.hero === "child") book.portrait = draftPortrait;
+    sceneAccess.value = access;
+    generationStatus.textContent = "";
+    if (preview) showStory(book, "", true);
+    else openAndSave(book);
+  } catch (error) {
+    generationStatus.textContent = error.message || "Не удалось сочинить сказку. Попробуйте ещё раз.";
+  } finally {
+    generating = false;
+    updateCustomFields();
   }
 });
 
