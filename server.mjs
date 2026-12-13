@@ -14,7 +14,7 @@ const mimeTypes = {
   ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg",
 };
 const openAiUrl = "https://api.openai.com/v1";
-const imageModel = "gpt-image-2.6-flare";
+const imageModel = "gpt-image-2.5-flare";
 const imageQuality = "low";
 const jpegPattern = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/;
 const maxBodyBytes = 2_100_000;
