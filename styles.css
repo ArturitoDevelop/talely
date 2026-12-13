@@ -138,7 +138,10 @@ legend { margin-bottom: 10px; padding: 0; }
 .photo-field input[type="file"] { max-width: 100%; color: var(--ink-accent); font: inherit; }
 #story-access-label { display: block; max-width: 320px; margin: 0 0 16px; font-size: 14px; font-weight: 650; }
 #story-access { display: block; width: 100%; min-height: 44px; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--paper-border); border-radius: 9px; font: 400 16px system-ui, sans-serif; background: var(--paper-light); color: inherit; }
-#generation-status:not(:empty) { margin: 12px 0 0; }
+.generation-progress { display: flex; align-items: center; gap: 12px; min-height: 48px; margin-top: 12px; color: var(--ink-accent); font-size: 14px; font-weight: 650; }
+.generation-spinner { width: 24px; height: 24px; flex: none; border: 3px solid var(--paper-border); border-top-color: var(--action); border-radius: 50%; animation: generation-spin .8s linear infinite; }
+#generation-error:not(:empty) { margin: 8px 0 0; color: #8d3022; }
+@keyframes generation-spin { to { transform: rotate(360deg); } }
 .photo-field input[type="file"]::file-selector-button { min-height: 44px; margin: 0 8px 0 0; padding: 8px 12px; border: 1px solid var(--paper-border); border-radius: 8px; color: var(--ink-accent); font: 650 14px system-ui, sans-serif; background: var(--paper-light); cursor: pointer; }
 .photo-field p { margin: 8px 0 0; font-size: 14px; line-height: 1.5; }
 .photo-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
@@ -270,4 +273,5 @@ button:disabled { opacity: .58; cursor: default; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  .generation-spinner { animation-duration: 2s; }
 }
