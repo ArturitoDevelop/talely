@@ -4,7 +4,9 @@ const scenePanel = document.querySelector("#scene-art-panel");
 const sceneControls = document.querySelector("#scene-art-controls");
 const sceneConsent = document.querySelector("#scene-art-consent");
 const sceneAccess = document.querySelector("#scene-art-access");
-const sceneEndpoint = document.querySelector('meta[name="talely-illustration-api"]').content || "./api/illustrations";
+const sceneApi = document.querySelector('meta[name="talely-illustration-api"]');
+const sceneEndpoint = location.origin === sceneApi.dataset.origin && sceneApi.content
+  ? sceneApi.content : "./api/illustrations";
 const drawScenes = document.querySelector("#draw-scenes");
 const redrawGuide = document.querySelector("#redraw-guide");
 const sceneStatus = document.querySelector("#scene-art-status");
