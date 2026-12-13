@@ -2,7 +2,6 @@
 
 const scenePanel = document.querySelector("#scene-art-panel");
 const sceneControls = document.querySelector("#scene-art-controls");
-const sceneConsent = document.querySelector("#scene-art-consent");
 const sceneAccess = document.querySelector("#scene-art-access");
 const sceneApi = document.querySelector('meta[name="talely-illustration-api"]');
 const sceneEndpoint = location.origin === sceneApi.dataset.origin && sceneApi.content
@@ -87,9 +86,8 @@ function renderDrawButtons(book, images) {
   const count = images.filter(Boolean).length;
   const complete = count === book.paragraphs.length;
   drawScenes.hidden = complete;
-  sceneConsent.parentElement.hidden = complete;
   drawScenes.textContent = count > 0 ? "Нарисовать остальные сцены" : "Нарисовать первую сцену";
-  drawScenes.disabled = !sceneConsent.checked || Boolean(drawingBook)
+  drawScenes.disabled = Boolean(drawingBook)
     || (!sceneAccess.parentElement.hidden && !/^[\x21-\x7e]{16,128}$/.test(sceneAccess.value.trim()));
   redrawGuide.hidden = count !== 1;
   redrawGuide.disabled = drawScenes.disabled;
@@ -97,7 +95,6 @@ function renderDrawButtons(book, images) {
 
 async function prepareSceneControls(book, preview) {
   sceneControls.hidden = true;
-  sceneConsent.checked = false;
   sceneStatus.textContent = "";
   scenePanel.hidden = preview || book.settings?.hero !== "child" || !isBookPortrait(book.portrait);
   if (scenePanel.hidden) return;
@@ -135,7 +132,6 @@ async function updateDrawingAvailability() {
   if (displayedBook === book) renderDrawButtons(book, images);
 }
 
-sceneConsent.addEventListener("change", updateDrawingAvailability);
 sceneAccess.addEventListener("input", updateDrawingAvailability);
 
 async function requestScene(book, index, reference, access) {
@@ -157,7 +153,7 @@ async function requestScene(book, index, reference, access) {
 
 async function drawBookScenes(redraw = false) {
   const book = displayedBook;
-  if (!book || !sceneConsent.checked || drawingBook || sceneControls.hidden) return;
+  if (!book || drawingBook || sceneControls.hidden) return;
   const access = sceneAccess.parentElement.hidden ? "" : sceneAccess.value.trim();
   drawingBook = book;
   drawScenes.disabled = redrawGuide.disabled = true;
@@ -168,7 +164,7 @@ async function drawBookScenes(redraw = false) {
   let persisted = true;
   try {
     for (const index of indices) {
-      if (displayedBook !== book || !sceneConsent.checked) {
+      if (displayedBook !== book) {
         if (displayedBook === book) sceneStatus.textContent = "Рисование приостановлено. Готовые сцены остались в книге.";
         return;
       }
