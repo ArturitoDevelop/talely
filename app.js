@@ -20,8 +20,20 @@ const continueStory = document.querySelector("#continue-story");
 const clearSequel = document.querySelector("#clear-sequel");
 const sequelNote = document.querySelector("#sequel-note");
 const sequelCaption = document.querySelector("#sequel-caption");
+const photoField = document.querySelector("#child-photo-field");
+const childPhoto = document.querySelector("#child-photo");
+const photoControls = document.querySelector("#photo-controls");
+const photoPreview = document.querySelector("#photo-preview");
+const photoStatus = document.querySelector("#photo-status");
+const nameOptional = document.querySelector("#name-optional");
+const submitButtons = form.querySelectorAll('button[type="submit"]');
+const printActions = document.querySelector("#print-actions");
+const downloadBook = document.querySelector("#download-book");
+const printStatus = document.querySelector("#print-status");
 let displayedBook = null;
 let sequelSource = null;
+let draftPortrait = "";
+let photoVersion = 0;
 
 const illustrations = [
   { file: "page-book.jpg", description: "Открытая книга, из которой поднимаются золотые звёзды." },
@@ -82,7 +94,15 @@ function saveStory(book) {
 }
 
 function updateCustomFields() {
-  const { hero, world, lesson, customHero, customWorld, customTheme } = form.elements;
+  const { hero, heroName, world, lesson, customHero, customWorld, customTheme } = form.elements;
+  const isChild = hero.value === "child";
+  childPhoto.disabled = !isChild;
+  photoField.hidden = !isChild;
+  heroName.required = isChild;
+  heroName.pattern = isChild ? ".*\\S.*" : ".*";
+  heroName.placeholder = isChild ? "Имя ребёнка" : "Например, Рыжик";
+  nameOptional.hidden = isChild;
+  for (const button of submitButtons) button.disabled = isChild && !draftPortrait;
   customHero.disabled = hero.value !== "custom";
   customWorld.disabled = world.value !== "custom";
   customTheme.disabled = lesson.value !== "custom";
@@ -90,6 +110,70 @@ function updateCustomFields() {
   customWorld.parentElement.hidden = customWorld.disabled;
   customTheme.parentElement.hidden = customTheme.disabled;
 }
+
+function updatePortrait(portrait) {
+  draftPortrait = portrait;
+  photoControls.hidden = !portrait;
+  if (portrait) photoPreview.src = portrait;
+  else photoPreview.removeAttribute("src");
+  updateCustomFields();
+}
+
+async function preparePortrait(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const photo = await loadBookImage(url);
+    const size = Math.min(photo.naturalWidth, photo.naturalHeight);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 432;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#f4e3c4";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(photo, (photo.naturalWidth - size) / 2, (photo.naturalHeight - size) / 2,
+      size, size, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", .85);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+childPhoto.addEventListener("change", async () => {
+  const file = childPhoto.files[0];
+  if (!file) return;
+  const version = ++photoVersion;
+  updatePortrait("");
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
+  if (file.type && !allowedTypes.includes(file.type)) {
+    photoStatus.textContent = "Выберите фотографию в формате JPG, PNG, WebP или HEIC.";
+    childPhoto.value = "";
+    return;
+  }
+  if (file.size > 20 * 1024 * 1024) {
+    photoStatus.textContent = "Выберите фотографию размером до 20 МБ.";
+    childPhoto.value = "";
+    return;
+  }
+  photoStatus.textContent = "Готовим портрет…";
+  try {
+    const portrait = await preparePortrait(file);
+    if (version !== photoVersion) return;
+    if (!isBookPortrait(portrait)) throw new Error("Cannot encode portrait");
+    updatePortrait(portrait);
+    photoStatus.textContent = "Фото готово.";
+  } catch {
+    if (version !== photoVersion) return;
+    photoStatus.textContent = "Фото не удалось открыть. Попробуйте JPG, PNG или WebP.";
+    childPhoto.value = "";
+  }
+});
+
+document.querySelector("#remove-photo").addEventListener("click", () => {
+  photoVersion++;
+  childPhoto.value = "";
+  photoStatus.textContent = "";
+  updatePortrait("");
+  childPhoto.focus();
+});
 
 form.addEventListener("change", updateCustomFields);
 window.addEventListener("pageshow", updateCustomFields);
@@ -100,8 +184,12 @@ window.addEventListener("storage", (event) => {
 updateCustomFields();
 renderLibrary();
 
+function storyIllustration(index, count) {
+  return index === count - 1 ? illustrations.at(-1) : illustrations[index];
+}
+
 function showStory(book, status = "", preview = false) {
-  const { title, paragraphs, moral, question, activity, settings } = book;
+  const { title, paragraphs, moral, question, activity, settings, portrait } = book;
   displayedBook = book;
   storyTitle.textContent = title;
   storyStatus.textContent = status;
@@ -114,8 +202,8 @@ function showStory(book, status = "", preview = false) {
 
   const pages = (preview ? paragraphs.slice(0, 1) : paragraphs).map((text, index) => {
     const page = pageTemplate.content.cloneNode(true);
-    const illustration = index === paragraphs.length - 1 ? illustrations.at(-1) : illustrations[index];
-    const picture = page.querySelector("img");
+    const illustration = storyIllustration(index, paragraphs.length);
+    const picture = page.querySelector(".scene-image");
     picture.src = `./assets/${illustration.file}`;
     picture.alt = illustration.description;
     if (settings) {
@@ -125,6 +213,11 @@ function showStory(book, status = "", preview = false) {
       art.dataset.genre = settings.genre;
       const foreground = settings.hero === "custom" ? "компас и карта" : heroes[settings.hero]?.kind;
       if (foreground) picture.alt += ` На переднем плане — ${foreground}.`;
+      if (settings.hero === "child" && isBookPortrait(portrait)) {
+        const child = page.querySelector(".child-portrait");
+        child.src = portrait;
+        child.hidden = false;
+      }
     }
     page.querySelector("p").textContent = text;
     page.querySelector(".page-number").textContent = String(index + 1);
@@ -135,6 +228,8 @@ function showStory(book, status = "", preview = false) {
   discussionQuestion.textContent = question;
   discussionActivity.textContent = activity;
   previewActions.hidden = !preview;
+  printActions.hidden = preview;
+  printStatus.textContent = "";
   afterword.hidden = preview;
   continueStory.hidden = !storyHeroSettings(book);
   story.hidden = false;
@@ -168,10 +263,13 @@ continueStory.addEventListener("click", () => {
   }
   form.elements.lesson.value = lesson === "help" ? "turns" : "help";
   form.elements.customTheme.value = "";
+  photoVersion++;
+  childPhoto.value = "";
+  photoStatus.textContent = "";
+  updatePortrait(hero === "child" && isBookPortrait(displayedBook.portrait) ? displayedBook.portrait : "");
   sequelSource = { ...settings, title: displayedBook.title };
   sequelCaption.textContent = `Продолжение сказки «${sequelSource.title}». Выберите тему нового приключения.`;
   sequelNote.hidden = false;
-  updateCustomFields();
   createSection.focus({ preventScroll: true });
   createSection.scrollIntoView({ block: "start" });
 });
@@ -196,10 +294,37 @@ savePreview.addEventListener("click", () => openAndSave(displayedBook));
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   const settings = Object.fromEntries(new FormData(form));
+  if (settings.hero === "child" && (!draftPortrait || !settings.heroName.trim())) return;
   const book = { ...createStory({ ...settings, sequelSource }), settings };
+  if (settings.hero === "child") book.portrait = draftPortrait;
   if (event.submitter?.value === "preview") {
     showStory(book, "", true);
   } else {
     openAndSave(book);
+  }
+});
+
+downloadBook.addEventListener("click", async () => {
+  const book = displayedBook;
+  downloadBook.disabled = true;
+  printStatus.textContent = "Готовим PDF…";
+  try {
+    const artwork = book.paragraphs.map((_, index) =>
+      `./assets/${storyIllustration(index, book.paragraphs.length).file}`);
+    const pdf = await createPrintBook(book, artwork);
+    const url = URL.createObjectURL(pdf);
+    const link = document.createElement("a");
+    link.href = url;
+    const fileName = book.title.replace(/[^\p{L}\p{N}\s._-]/gu, "").trim() || "Лунная сказка";
+    link.download = `${fileName}.pdf`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    if (displayedBook === book) printStatus.textContent = "PDF готов.";
+  } catch {
+    if (displayedBook === book) printStatus.textContent = "Не удалось подготовить PDF. Попробуйте ещё раз.";
+  } finally {
+    downloadBook.disabled = false;
   }
 });

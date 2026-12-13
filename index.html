@@ -4,12 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ead7b4">
+  <meta http-equiv="Content-Security-Policy" content="form-action 'none'">
   <title>Лунная сказка</title>
   <link rel="stylesheet" href="styles.css">
   <script src="https://telegram.org/js/telegram-web-app.js?65" defer></script>
   <script src="stories.js" defer></script>
   <script src="lessons.js" defer></script>
   <script src="custom-themes.js" defer></script>
+  <script src="print-book.js" defer></script>
   <script src="app.js" defer></script>
   <script src="telegram-demo.js" defer></script>
 </head>
@@ -63,13 +65,26 @@
             <label class="hero-choice"><input type="radio" name="hero" value="dinosaur"><span><span aria-hidden="true">🦕</span> Динозаврик</span></label>
             <label class="hero-choice"><input type="radio" name="hero" value="cat"><span><span aria-hidden="true">🐱</span> Котёнок</span></label>
           </div>
-          <label class="hero-choice custom-choice"><input type="radio" name="hero" value="custom"><span><span aria-hidden="true">✎</span> Свой герой</span></label>
+          <div class="extra-heroes">
+            <label class="hero-choice custom-choice"><input type="radio" name="hero" value="custom"><span><span aria-hidden="true">✎</span> Свой герой</span></label>
+            <label class="hero-choice custom-choice"><input type="radio" name="hero" value="child"><span><span aria-hidden="true">✦</span> Мой ребёнок</span></label>
+          </div>
           <label class="custom-hero" hidden>Кого добавить в сказку?
             <input name="customHero" type="text" maxlength="65" pattern=".*\S.*" placeholder="Например, фея с серебряными крыльями" required disabled>
           </label>
+          <div id="child-photo-field" class="photo-field" hidden>
+            <label for="child-photo">Фото ребёнка</label>
+            <input id="child-photo" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" aria-describedby="photo-note" disabled>
+            <p id="photo-note">Выберите фото, где хорошо видно лицо. Портрет останется в этом браузере и войдёт в скачанный PDF.</p>
+            <div id="photo-controls" class="photo-controls" hidden>
+              <img id="photo-preview" width="64" height="64" alt="Портрет ребёнка для сказки">
+              <button type="button" class="button-secondary" id="remove-photo">Убрать фото</button>
+            </div>
+            <p class="form-status" id="photo-status" role="status"></p>
+          </div>
         </fieldset>
         <div class="fields">
-          <label>Имя героя <small>по желанию</small>
+          <label>Имя героя <small id="name-optional">по желанию</small>
             <input name="heroName" type="text" maxlength="40" placeholder="Например, Рыжик" autocomplete="off">
           </label>
           <div>
@@ -113,8 +128,8 @@
           </div>
         </div>
         <div class="story-actions">
-          <button type="submit"><span aria-hidden="true">✦</span> Создать сказку</button>
-          <button class="button-secondary" type="submit" value="preview">Предпросмотр 1-й страницы</button>
+          <button type="submit" disabled><span aria-hidden="true">✦</span> Создать сказку</button>
+          <button class="button-secondary" type="submit" value="preview" disabled>Предпросмотр 1-й страницы</button>
         </div>
       </form>
     </section>
@@ -129,11 +144,16 @@
       <h2 id="story-title"></h2>
       <p id="story-length" class="story-length"></p>
       <div id="story-status" class="story-status" role="status"></div>
+      <div id="print-actions" class="story-actions" hidden>
+        <button type="button" class="button-secondary" id="download-book">Скачать PDF для печати</button>
+        <span class="form-status" id="print-status" role="status"></span>
+      </div>
       <ol id="book-pages" class="book-pages" aria-label="Страницы сказки"></ol>
       <template id="book-page-template">
         <li class="book-page">
           <div class="book-art">
-            <img width="512" height="512" alt="">
+            <img class="scene-image" width="512" height="512" alt="">
+            <img class="child-portrait" width="432" height="432" alt="Фото главного героя" hidden>
           </div>
           <p></p>
           <span class="page-number"></span>

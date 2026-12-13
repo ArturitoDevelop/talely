@@ -78,12 +78,15 @@ function createStory({
   length = "short", lesson = "help", genre = "bedtime",
   customTheme = "", sequelSource = null,
 }) {
-  const character = hero === "custom" ? { kind: customHero.trim() } : heroes[hero];
+  const character = hero === "child" ? { kind: "ребёнок", name: "Главный герой" }
+    : hero === "custom" ? { kind: customHero.trim() } : heroes[hero];
   const setting = worlds[world];
   const name = heroName.trim() || character.name;
   const actor = name || character.kind;
   const titleName = name || character.kind.charAt(0).toLocaleUpperCase("ru") + character.kind.slice(1);
-  const introduction = name ? `Знакомьтесь, ${name} — ${character.kind}.` : `Знакомьтесь, это ${character.kind}.`;
+  const introduction = hero === "child"
+    ? `Сегодня ${actor} в самом центре сказочных событий.`
+    : name ? `Знакомьтесь, ${name} — ${character.kind}.` : `Знакомьтесь, это ${character.kind}.`;
   const place = world === "custom"
     ? `Всё начинается здесь — ${customWorld.trim()}.`
     : `Всё начинается ${setting.home}.`;
