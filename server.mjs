@@ -28,6 +28,10 @@ function json(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
+function hash(value) {
+  return createHash("sha256").update(value).digest();
+}
+
 async function readJson(req) {
   let length = 0;
   const chunks = [];
@@ -78,19 +82,23 @@ function buildEdit({ scene, world, reference }, portraitBytes, referenceBytes) {
   return form;
 }
 
-export function createTalelyServer({ apiKey, password = "", imageLimit = 20, requestImage = fetch } = {}) {
-  const passwordDigest = password ? createHash("sha256").update(`Basic ${Buffer.from(`talely:${password}`).toString("base64")}`).digest() : null;
+export function createTalelyServer({
+  apiKey, password = "", accessCode = "", frontendOrigin = "", imageLimit = 20, requestImage = fetch,
+} = {}) {
+  const passwordDigest = password ? hash(`Basic ${Buffer.from(`talely:${password}`).toString("base64")}`) : null;
+  const accessDigest = accessCode ? hash(accessCode) : null;
   let attempts = 0;
   let drawing = false;
 
   return createServer(async (req, res) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     const host = req.headers.host ?? "";
+    const origin = req.headers.origin;
     const loopback = /^(?:127\.0\.0\.1|localhost)(?::\d+)?$/i.test(host)
       && ["127.0.0.1", "::ffff:127.0.0.1", "::1"].includes(req.socket.remoteAddress);
     const authenticated = passwordDigest
-      ? timingSafeEqual(passwordDigest, createHash("sha256").update(req.headers.authorization ?? "").digest())
-      : loopback;
+      ? timingSafeEqual(passwordDigest, hash(req.headers.authorization ?? ""))
+      : loopback || Boolean(accessDigest);
     if (!authenticated) {
       res.setHeader("WWW-Authenticate", 'Basic realm="Talely demo"');
       return json(res, 401, { error: "Нужен доступ к закрытому демо." });
@@ -102,13 +110,30 @@ export function createTalelyServer({ apiKey, password = "", imageLimit = 20, req
     } catch {
       return json(res, 400, { error: "Неверный адрес." });
     }
+    if (path === "/healthz" && req.method === "GET") return json(res, 200, { ok: true });
     if (path === "/api/illustrations") {
-      if (req.method === "GET") return json(res, 200, { available: Boolean(apiKey) });
+      const crossOrigin = Boolean(accessDigest && frontendOrigin && origin === frontendOrigin);
+      if (frontendOrigin) res.setHeader("Vary", "Origin");
+      if (crossOrigin) {
+        res.setHeader("Access-Control-Allow-Origin", frontendOrigin);
+        res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+        res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Talely-Access");
+      }
+      if (req.method === "OPTIONS" && crossOrigin) {
+        res.writeHead(204, { "Cache-Control": "no-store" });
+        return res.end();
+      }
+      if (req.method === "GET") {
+        return json(res, 200, { available: Boolean(apiKey), requiresAccess: Boolean(accessDigest) });
+      }
       if (req.method !== "POST") return json(res, 405, { error: "Метод не поддерживается." });
-      if (!apiKey) return json(res, 503, { error: "Сервер рисования ещё не настроен." });
-      if (![`http://${host}`, `https://${host}`].includes(req.headers.origin)) {
+      if (!crossOrigin && ![`http://${host}`, `https://${host}`].includes(origin)) {
         return json(res, 403, { error: "Откройте рисование из приложения Talely." });
       }
+      if (accessDigest && !timingSafeEqual(accessDigest, hash(req.headers["x-talely-access"] ?? ""))) {
+        return json(res, 401, { error: "Проверьте код доступа к рисованию." });
+      }
+      if (!apiKey) return json(res, 503, { error: "Сервер рисования ещё не настроен." });
       if (!req.headers["content-type"]?.startsWith("application/json")) {
         return json(res, 415, { error: "Неверный формат запроса." });
       }
@@ -169,12 +194,21 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const host = process.env.TALELY_HOST || "127.0.0.1";
   const port = Number(process.env.PORT ?? 8787);
   const password = process.env.TALELY_DEMO_PASSWORD || "";
+  const accessCode = process.env.TALELY_ACCESS_CODE || "";
+  const frontendOrigin = process.env.TALELY_FRONTEND_ORIGIN || "";
   const imageLimit = Number(process.env.TALELY_IMAGE_LIMIT ?? 20);
-  if (!["127.0.0.1", "localhost"].includes(host) && password.length < 16) {
-    throw new Error("Set a demo password of at least 16 characters for non-local access");
+  if ((!["127.0.0.1", "localhost"].includes(host) || frontendOrigin) && (!password && !accessCode)) {
+    throw new Error("Set an access code or demo password for non-local use");
+  }
+  if ((password && password.length < 16) || (accessCode && !/^[\x21-\x7e]{16,128}$/.test(accessCode))) {
+    throw new Error("Set a demo password or ASCII access code of at least 16 characters");
+  }
+  if ((password && accessCode) || (frontendOrigin && !accessCode)) throw new Error("Choose one access mode; cross-origin requests require an access code");
+  if (frontendOrigin && (new URL(frontendOrigin).origin !== frontendOrigin || !frontendOrigin.startsWith("https://"))) {
+    throw new Error("TALELY_FRONTEND_ORIGIN must be an HTTPS origin without a path");
   }
   if (!Number.isSafeInteger(imageLimit) || imageLimit < 1) throw new Error("Invalid demo image limit");
-  createTalelyServer({ apiKey: process.env.OPENAI_API_KEY, password, imageLimit }).listen(port, host, () => {
+  createTalelyServer({ apiKey: process.env.OPENAI_API_KEY, password, accessCode, frontendOrigin, imageLimit }).listen(port, host, () => {
     console.log(`Talely listening at http://${host}:${port}`);
   });
 }

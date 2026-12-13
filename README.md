@@ -39,7 +39,14 @@ node --env-file=.env server.mjs
 
 Ключ задаётся только на сервере. Для удалённого закрытого демо укажите `TALELY_HOST=0.0.0.0` и `TALELY_DEMO_PASSWORD` длиной от 16 символов. Настройте HTTPS перед сервером с сохранением исходного заголовка `Host`. Имя пользователя для входа — `talely`. По умолчанию сервер принимает до 20 запросов к сервису рисования за один запуск. Лимит задаётся переменной `TALELY_IMAGE_LIMIT`. [Стоимость генерации OpenAI](https://developers.openai.com/api/docs/models/gpt-image-2.6-flare).
 
-На GitHub Pages доступны стандартные иллюстрации и PDF. Режим рисования по фото требует запуска `server.mjs`.
+### Подключение сайта и Telegram к серверу
+
+1. Создайте в Render новый Blueprint из этого репозитория. [render.yaml](render.yaml) запускает Node-сервер и разрешает запросы от текущего домена GitHub Pages.
+2. Задайте в панели Render две переменные. `OPENAI_API_KEY` — ключ проекта OpenAI с доступом к API изображений. `TALELY_ACCESS_CODE` — отдельный случайный код длиной от 16 символов ASCII, который участники демо вводят в Talely. Храните оба значения в настройках Render. [Переменные окружения Render](https://render.com/docs/configure-environment-variables).
+3. Проверьте, что по адресу `https://<ваш-сервис>.onrender.com/api/illustrations` сервер возвращает `"available": true`. Впишите полный адрес API в поле `content` метатега `talely-illustration-api` в [index.html](index.html) и опубликуйте правку на GitHub Pages.
+4. Откройте сказку с фото на сайте или в Telegram Mini App. Введите код демо и подтвердите отправку фото перед запуском. Адрес Mini App в BotFather остаётся прежним.
+
+Blueprint использует бесплатный сервер Render для демо. Первый запрос после простоя может занять около минуты. OpenAI тарифицирует запросы отдельно. [Ограничения бесплатного Render](https://render.com/docs/free) и [стоимость генерации OpenAI](https://developers.openai.com/api/docs/models/gpt-image-2.6-flare).
 
 ## Демо в Telegram
 

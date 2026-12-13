@@ -3,6 +3,8 @@
 const scenePanel = document.querySelector("#scene-art-panel");
 const sceneControls = document.querySelector("#scene-art-controls");
 const sceneConsent = document.querySelector("#scene-art-consent");
+const sceneAccess = document.querySelector("#scene-art-access");
+const sceneEndpoint = document.querySelector('meta[name="talely-illustration-api"]').content || "./api/illustrations";
 const drawScenes = document.querySelector("#draw-scenes");
 const redrawGuide = document.querySelector("#redraw-guide");
 const sceneStatus = document.querySelector("#scene-art-status");
@@ -85,7 +87,8 @@ function renderDrawButtons(book, images) {
   drawScenes.hidden = complete;
   sceneConsent.parentElement.hidden = complete;
   drawScenes.textContent = count > 0 ? "Нарисовать остальные сцены" : "Нарисовать первую сцену";
-  drawScenes.disabled = !sceneConsent.checked || Boolean(drawingBook);
+  drawScenes.disabled = !sceneConsent.checked || Boolean(drawingBook)
+    || (!sceneAccess.parentElement.hidden && !/^[\x21-\x7e]{16,128}$/.test(sceneAccess.value.trim()));
   redrawGuide.hidden = count !== 1;
   redrawGuide.disabled = drawScenes.disabled;
 }
@@ -104,47 +107,56 @@ async function prepareSceneControls(book, preview) {
     return;
   }
 
-  sceneService ??= fetch("./api/illustrations", { cache: "no-store" })
+  const serviceRequest = sceneService ??= fetch(sceneEndpoint, { cache: "no-store", credentials: "same-origin" })
     .then((response) => response.ok ? response.json() : null)
-    .then((status) => status?.available === true)
-    .catch(() => false);
-  const available = await sceneService;
+    .catch(() => null);
+  const service = await serviceRequest;
+  if (sceneService === serviceRequest && !service?.available) sceneService = null;
   if (displayedBook !== book || scenePanel.hidden) return;
-  if (!available) {
+  if (!service?.available) {
     sceneStatus.textContent = "Рисование сцен по фото доступно в версии с подключённым сервером.";
     return;
   }
 
   sceneControls.hidden = false;
+  sceneAccess.parentElement.hidden = service.requiresAccess !== true;
   renderDrawButtons(book, images);
   if (images[0]) {
     sceneStatus.textContent = "Сравните героя на первой иллюстрации с фото. Если образ подходит, остальные сцены будут использовать его как образец.";
   }
 }
 
-sceneConsent.addEventListener("change", async () => {
+async function updateDrawingAvailability() {
   const book = displayedBook;
+  if (!book) return;
   const images = await getSceneImages(book);
   if (displayedBook === book) renderDrawButtons(book, images);
-});
+}
 
-async function requestScene(book, index, reference) {
+sceneConsent.addEventListener("change", updateDrawingAvailability);
+sceneAccess.addEventListener("input", updateDrawingAvailability);
+
+async function requestScene(book, index, reference, access) {
   const heroName = book.settings.heroName?.trim() || "";
   const scene = heroName ? book.paragraphs[index].replaceAll(heroName, "главный герой") : book.paragraphs[index];
-  const response = await fetch("./api/illustrations", {
+  const headers = { "Content-Type": "application/json" };
+  if (access) headers["X-Talely-Access"] = access;
+  const response = await fetch(sceneEndpoint, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
+    credentials: "same-origin",
     body: JSON.stringify({ portrait: book.portrait, reference, scene, world: book.settings.world }),
   });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "Рисунок не получен.");
-  if (!isSceneImage(result.image)) throw new Error("Сервис вернул рисунок в неизвестном формате.");
+  const result = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(result?.error || "Сервер рисования временно недоступен. Попробуйте ещё раз.");
+  if (!isSceneImage(result?.image)) throw new Error("Сервис вернул рисунок в неизвестном формате.");
   return result.image;
 }
 
 async function drawBookScenes(redraw = false) {
   const book = displayedBook;
   if (!book || !sceneConsent.checked || drawingBook || sceneControls.hidden) return;
+  const access = sceneAccess.parentElement.hidden ? "" : sceneAccess.value.trim();
   drawingBook = book;
   drawScenes.disabled = redrawGuide.disabled = true;
   const images = await getSceneImages(book);
@@ -159,7 +171,7 @@ async function drawBookScenes(redraw = false) {
         return;
       }
       sceneStatus.textContent = `Рисуем сцену ${index + 1} из ${book.paragraphs.length}…`;
-      images[index] = await requestScene(book, index, index ? images[0] : undefined);
+      images[index] = await requestScene(book, index, index ? images[0] : undefined, access);
       persisted = await saveSceneImages(book, images);
       applySceneImages(book, images);
     }
