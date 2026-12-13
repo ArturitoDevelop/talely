@@ -13,6 +13,7 @@ const discussionActivity = document.querySelector("#discussion-activity");
 const libraryEmpty = document.querySelector("#library-empty");
 const savedStories = document.querySelector("#saved-stories");
 const createSection = document.querySelector("#create");
+const masthead = document.querySelector("#top");
 const previewActions = document.querySelector("#preview-actions");
 const afterword = document.querySelector("#story-afterword");
 const savePreview = document.querySelector("#save-preview");
@@ -26,11 +27,24 @@ const photoControls = document.querySelector("#photo-controls");
 const photoPreview = document.querySelector("#photo-preview");
 const photoStatus = document.querySelector("#photo-status");
 const nameOptional = document.querySelector("#name-optional");
+const nameLabel = document.querySelector("#name-label");
 const submitButtons = form.querySelectorAll('button[type="submit"]');
 const printActions = document.querySelector("#print-actions");
 const downloadBook = document.querySelector("#download-book");
 const printStatus = document.querySelector("#print-status");
+const workspace = document.querySelector("#workspace");
+const welcome = document.querySelector("#welcome");
+const library = document.querySelector("#library");
+const libraryPlaceholder = document.querySelector("#library-placeholder");
+const leaveStory = document.querySelector("#leave-story");
+const pageControls = document.querySelector("#page-controls");
+const previousPage = document.querySelector("#previous-page");
+const nextPage = document.querySelector("#next-page");
+const pageProgress = document.querySelector("#page-progress");
 let displayedBook = null;
+let showingPreview = false;
+let currentPage = 0;
+let returnTarget = createSection;
 let sequelSource = null;
 let draftPortrait = "";
 let photoVersion = 0;
@@ -44,19 +58,39 @@ const illustrations = [
   { file: "page-moon.jpg", description: "Молодой месяц среди звёзд и облаков." },
 ];
 const savedStoryPrefix = "moon-story:v1:";
-const savedDate = new Intl.DateTimeFormat("ru", { dateStyle: "medium", timeStyle: "short" });
+const savedDate = new Intl.DateTimeFormat("ru", { dateStyle: "medium" });
+const pluralRules = new Intl.PluralRules("ru");
+const pageForms = { one: "страница", few: "страницы", many: "страниц" };
+
+function pageCount(count) {
+  return `${count} ${pageForms[pluralRules.select(count)]}`;
+}
+
+function readSavedBook(key) {
+  try {
+    const book = JSON.parse(localStorage.getItem(key));
+    if (typeof book?.title === "string" && Number.isFinite(new Date(book.createdAt).getTime())
+        && Number.isFinite(book.createdAt) && Array.isArray(book.paragraphs) && book.paragraphs.length > 0) {
+      return { ...book, storageKey: key };
+    }
+  } catch {
+    // A damaged entry should not hide the rest of the library.
+  }
+  return null;
+}
 
 function renderLibrary() {
   let books;
   try {
     books = Object.keys(localStorage)
       .filter((key) => key.startsWith(savedStoryPrefix))
-      .map((key) => ({ ...JSON.parse(localStorage.getItem(key)), storageKey: key }))
-      .filter((book) => book && Number.isFinite(book.createdAt) && Array.isArray(book.paragraphs))
+      .map(readSavedBook)
+      .filter(Boolean)
       .sort((first, second) => second.createdAt - first.createdAt);
   } catch {
     libraryEmpty.textContent = "Не удалось открыть сохранённые сказки в этом браузере.";
-    libraryEmpty.hidden = false;
+    libraryPlaceholder.hidden = false;
+    savedStories.hidden = true;
     return;
   }
 
@@ -65,20 +99,36 @@ function renderLibrary() {
     const open = document.createElement("button");
     open.type = "button";
     open.className = "saved-story";
-    open.append(document.createTextNode(book.title));
-    open.addEventListener("click", () => showStory(book));
+    const cover = document.createElement("img");
+    cover.src = `./assets/${storyIllustration(0, book.paragraphs.length).file}`;
+    cover.alt = "";
+    cover.width = cover.height = 56;
+    cover.loading = "lazy";
+
+    const details = document.createElement("span");
+    const title = document.createElement("strong");
+    title.textContent = book.title;
+    details.append(title);
 
     const date = document.createElement("time");
     date.dateTime = new Date(book.createdAt).toISOString();
     date.textContent = savedDate.format(book.createdAt);
-    open.append(date);
+    details.append(date);
+    const arrow = document.createElement("span");
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.textContent = "›";
+    open.append(cover, details, arrow);
+    open.addEventListener("click", () => {
+      returnTarget = open;
+      showStory(book);
+    });
     item.append(open);
     return item;
   });
   savedStories.replaceChildren(...items);
   savedStories.hidden = items.length === 0;
   libraryEmpty.textContent = "Здесь появятся сказки, которые вы создадите в этом браузере.";
-  libraryEmpty.hidden = items.length > 0;
+  libraryPlaceholder.hidden = items.length > 0;
 }
 
 function saveStory(book) {
@@ -100,12 +150,14 @@ function updateCustomFields() {
   const { hero, heroName, world, lesson, customHero, customWorld, customTheme } = form.elements;
   const isChild = hero.value === "child";
   childPhoto.disabled = !isChild;
+  childPhoto.required = isChild && !draftPortrait;
   photoField.hidden = !isChild;
   heroName.required = isChild;
   heroName.pattern = isChild ? ".*\\S.*" : ".*";
   heroName.placeholder = isChild ? "Имя ребёнка" : "Например, Рыжик";
+  nameLabel.textContent = isChild ? "Имя ребёнка" : "Имя героя";
   nameOptional.hidden = isChild;
-  for (const button of submitButtons) button.disabled = isChild && !draftPortrait;
+  for (const button of submitButtons) button.disabled = false;
   customHero.disabled = hero.value !== "custom";
   customWorld.disabled = world.value !== "custom";
   customTheme.disabled = lesson.value !== "custom";
@@ -188,20 +240,70 @@ updateCustomFields();
 renderLibrary();
 
 function storyIllustration(index, count) {
-  return index === count - 1 ? illustrations.at(-1) : illustrations[index];
+  return index === count - 1 ? illustrations.at(-1) : illustrations[index % (illustrations.length - 1)];
 }
+
+function showHome(target) {
+  story.hidden = true;
+  displayedBook = null;
+  welcome.hidden = false;
+  workspace.hidden = false;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "nearest" });
+}
+
+for (const link of document.querySelectorAll('a[href="#create"], a[href="#library"], a[href="#top"]')) {
+  link.addEventListener("click", () => {
+    const target = document.querySelector(link.hash);
+    showHome(target === masthead ? link : target);
+  });
+}
+
+leaveStory.addEventListener("click", () => showHome(returnTarget.isConnected ? returnTarget : library));
+
+function goToPage(index, focus = false) {
+  const pages = Array.from(bookPages.children);
+  currentPage = index;
+  for (const [position, page] of pages.entries()) page.hidden = position !== index;
+  pageControls.hidden = showingPreview || pages.length < 2;
+  pageProgress.textContent = `${index + 1} / ${pages.length}`;
+  previousPage.disabled = index === 0;
+  nextPage.disabled = index === pages.length - 1;
+  afterword.hidden = showingPreview || index !== pages.length - 1;
+  if (focus) {
+    pages[index].querySelector(".page-text").focus({ preventScroll: true });
+    pages[index].scrollIntoView({ block: "start" });
+  }
+}
+
+previousPage.addEventListener("click", () => goToPage(currentPage - 1, true));
+nextPage.addEventListener("click", () => goToPage(currentPage + 1, true));
+story.addEventListener("keydown", (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.target.matches("input")) return;
+  if (event.key === "Escape") {
+    leaveStory.click();
+  } else if (event.key === "ArrowLeft" && !pageControls.hidden && !previousPage.disabled) {
+    event.preventDefault();
+    previousPage.click();
+  } else if (event.key === "ArrowRight" && !pageControls.hidden && !nextPage.disabled) {
+    event.preventDefault();
+    nextPage.click();
+  }
+});
 
 function showStory(book, status = "", preview = false) {
   const { title, paragraphs, moral, question, activity, settings } = book;
   displayedBook = book;
+  showingPreview = preview;
+  leaveStory.textContent = returnTarget === createSection ? "← К настройкам сказки" : "← К моим сказкам";
   storyTitle.textContent = title;
   storyStatus.textContent = status;
   const words = paragraphs.join(" ").match(/\p{L}+(?:[-‑]\p{L}+)*/gu) ?? [];
   const wordForm = { one: "слово", few: "слова", many: "слов" };
-  const wordUnit = wordForm[new Intl.PluralRules("ru").select(words.length)];
+  const wordUnit = wordForm[pluralRules.select(words.length)];
   storyLength.textContent = preview
-    ? "Предпросмотр"
-    : `${paragraphs.length} страниц · ${words.length} ${wordUnit}`;
+    ? "Предпросмотр первой страницы"
+    : `${pageCount(paragraphs.length)} · ${words.length} ${wordUnit}`;
 
   const pages = (preview ? paragraphs.slice(0, 1) : paragraphs).map((text, index) => {
     const page = pageTemplate.content.cloneNode(true);
@@ -219,6 +321,7 @@ function showStory(book, status = "", preview = false) {
     }
     page.querySelector("p").textContent = text;
     page.querySelector(".page-number").textContent = String(index + 1);
+    page.querySelector(".page-number").hidden = !preview && paragraphs.length > 1;
     return page;
   });
   bookPages.replaceChildren(...pages);
@@ -229,8 +332,10 @@ function showStory(book, status = "", preview = false) {
   printActions.hidden = preview;
   printStatus.textContent = "";
   prepareSceneControls(book, preview);
-  afterword.hidden = preview;
+  goToPage(0);
   continueStory.hidden = !storyHeroSettings(book);
+  welcome.hidden = true;
+  workspace.hidden = true;
   story.hidden = false;
   story.focus({ preventScroll: true });
   story.scrollIntoView({ block: "start" });
@@ -269,7 +374,7 @@ continueStory.addEventListener("click", () => {
   sequelSource = { ...settings, title: displayedBook.title };
   sequelCaption.textContent = `Продолжение сказки «${sequelSource.title}». Выберите тему нового приключения.`;
   sequelNote.hidden = false;
-  createSection.focus({ preventScroll: true });
+  showHome(createSection);
   createSection.scrollIntoView({ block: "start" });
 });
 
@@ -292,6 +397,7 @@ savePreview.addEventListener("click", () => openAndSave(displayedBook));
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
+  returnTarget = createSection;
   const settings = Object.fromEntries(new FormData(form));
   if (settings.hero === "child" && (!draftPortrait || !settings.heroName.trim())) return;
   const book = { ...createStory({ ...settings, sequelSource }), settings };

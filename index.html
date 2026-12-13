@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#ead7b4">
+  <meta name="theme-color" content="#f3e8d4">
   <meta http-equiv="Content-Security-Policy" content="form-action 'none'">
   <title>Лунная сказка</title>
   <link rel="stylesheet" href="styles.css">
@@ -17,6 +17,7 @@
   <script src="telegram-demo.js" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#create">Перейти к созданию сказки</a>
   <div class="paper-sky" aria-hidden="true">
     <span class="sky-cloud" style="--x: 2%; --y: 16%; --size: 154px"></span>
     <span class="sky-crescent" style="--x: 6%; --y: 39%; --size: 56px; --angle: -15deg"></span>
@@ -34,22 +35,23 @@
     <span class="sky-cloud" style="--x: 84%; --y: 94%; --size: 115px"></span>
   </div>
   <main class="layout">
-    <header class="masthead">
-      <a class="brand" href="./index.html"><span aria-hidden="true">☾</span> Лунная сказка</a>
+    <header class="masthead" id="top">
+      <a class="brand" href="#top"><span aria-hidden="true">☾</span> Лунная сказка</a>
       <nav class="masthead-nav" aria-label="Разделы">
         <a class="start" href="#create">Создать сказку</a>
         <a class="start" href="#library">Мои сказки</a>
       </nav>
     </header>
 
-    <section class="hero" aria-labelledby="hero-title">
+    <section id="welcome" class="hero" aria-labelledby="hero-title">
       <div class="hero-text">
-        <p class="eyebrow"><span aria-hidden="true">✦</span> Сказки на ночь</p>
         <h1 id="hero-title">Однажды<br> под луной</h1>
-        <p>Выберите героя, волшебный мир, жанр и то, чему научит сказка.</p>
+        <p>Создайте сказку с любимым героем, иллюстрациями и добрым уроком.</p>
+        <a class="button-link hero-cta" href="#create">Придумать сказку <span aria-hidden="true">↗</span></a>
       </div>
     </section>
 
+    <div class="workspace" id="workspace">
     <section id="create" class="card" aria-labelledby="create-title" tabindex="-1">
       <h2 id="create-title">Придумать сказку</h2>
       <div id="sequel-note" class="sequel-note" hidden>
@@ -76,7 +78,7 @@
           <div id="child-photo-field" class="photo-field" hidden>
             <label for="child-photo">Фото ребёнка</label>
             <input id="child-photo" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" aria-describedby="photo-note" disabled>
-            <p id="photo-note">Выберите фото, где хорошо видно лицо. Портрет останется в этом браузере и войдёт в скачанный PDF.</p>
+            <p id="photo-note">Подойдёт фото с хорошо видимым лицом, до 20 МБ. Для рисования приложение отдельно попросит разрешение отправить фото в OpenAI.</p>
             <div id="photo-controls" class="photo-controls" hidden>
               <img id="photo-preview" width="64" height="64" alt="Портрет ребёнка для сказки">
               <button type="button" class="button-secondary" id="remove-photo">Убрать фото</button>
@@ -85,7 +87,7 @@
           </div>
         </fieldset>
         <div class="fields">
-          <label>Имя героя <small id="name-optional">по желанию</small>
+          <label><span id="name-label">Имя героя</span> <small id="name-optional">по желанию</small>
             <input name="heroName" type="text" maxlength="40" placeholder="Например, Рыжик" autocomplete="off">
           </label>
           <div>
@@ -129,32 +131,41 @@
           </div>
         </div>
         <div class="story-actions">
-          <button type="submit" disabled><span aria-hidden="true">✦</span> Создать сказку</button>
-          <button class="button-secondary" type="submit" value="preview" disabled>Предпросмотр 1-й страницы</button>
+          <button type="submit" disabled>Создать сказку <span aria-hidden="true">✦</span></button>
+          <button class="button-secondary" type="submit" value="preview" disabled>Посмотреть первую страницу</button>
         </div>
       </form>
     </section>
 
-    <section id="library" class="card" aria-labelledby="library-title">
+    <section id="library" class="card library" aria-labelledby="library-title" tabindex="-1">
       <h2 id="library-title">Мои сказки</h2>
-      <p id="library-empty">Здесь появятся сказки, которые вы создадите в этом браузере.</p>
+      <div id="library-placeholder" class="library-placeholder">
+        <span aria-hidden="true">☾</span>
+        <p id="library-empty">Здесь появятся сказки, которые вы создадите в этом браузере.</p>
+        <a class="start" href="#create">Создать первую сказку</a>
+      </div>
       <ul id="saved-stories" class="saved-stories" hidden></ul>
     </section>
+    </div>
 
     <article id="story" class="card story" aria-labelledby="story-title" tabindex="-1" hidden>
-      <h2 id="story-title"></h2>
-      <p id="story-length" class="story-length"></p>
-      <div id="story-status" class="story-status" role="status"></div>
-      <div id="print-actions" class="story-actions" hidden>
-        <button type="button" class="button-secondary" id="download-book">Скачать PDF для печати</button>
-        <span class="form-status" id="print-status" role="status"></span>
+      <button id="leave-story" class="button-quiet" type="button"></button>
+      <h1 id="story-title"></h1>
+      <div class="reader-tools">
+        <p id="story-length" class="story-length"></p>
+        <div id="print-actions" class="story-actions" hidden>
+          <button type="button" class="button-secondary" id="download-book">Скачать PDF для печати</button>
+        </div>
       </div>
+      <div id="story-status" class="story-status" role="status"></div>
+      <div id="print-status" class="form-status" role="status"></div>
       <section id="scene-art-panel" class="scene-art-panel" aria-label="Рисунки с героем" hidden>
+        <h3>Иллюстрации по фото</h3>
         <div id="scene-art-controls" hidden>
           <label><input id="scene-art-consent" type="checkbox">
-            Как родитель или опекун, разрешаю отправить фото ребёнка и фрагменты сказки в OpenAI для рисования.
-            <a href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noopener noreferrer">Как OpenAI хранит данные</a>
+            <span>Как родитель или опекун, разрешаю отправить фото ребёнка и фрагменты сказки в OpenAI для рисования.</span>
           </label>
+          <a class="start" href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noopener noreferrer">Как OpenAI хранит данные</a>
           <div class="story-actions">
             <button type="button" class="button-secondary" id="draw-scenes" disabled>Нарисовать первую сцену</button>
             <button type="button" class="button-secondary" id="redraw-guide" hidden>Попробовать другой образ</button>
@@ -168,13 +179,17 @@
           <div class="book-art">
             <img class="scene-image" width="512" height="512" alt="">
           </div>
-          <p></p>
+          <p class="page-text" tabindex="-1"></p>
           <span class="page-number"></span>
         </li>
       </template>
+      <nav id="page-controls" class="page-controls" aria-label="Листание сказки" hidden>
+        <button type="button" class="button-secondary" id="previous-page"><span aria-hidden="true">←</span> Назад</button>
+        <output id="page-progress" aria-live="polite" aria-label="Текущая страница"></output>
+        <button type="button" class="button-secondary" id="next-page">Дальше <span aria-hidden="true">→</span></button>
+      </nav>
       <div id="preview-actions" class="story-actions afterword-actions" hidden>
-        <button type="button" id="save-preview">Открыть и сохранить сказку</button>
-        <a class="start" href="#create">Вернуться к настройкам</a>
+        <button type="button" id="save-preview">Сохранить и читать целиком</button>
       </div>
       <div id="story-afterword">
         <aside class="story-moral" aria-labelledby="moral-title">
@@ -188,7 +203,7 @@
           <p id="discussion-activity"></p>
         </section>
         <div class="story-actions afterword-actions">
-          <button type="button" id="continue-story" class="button-secondary">Продолжение с этим героем</button>
+          <button type="button" id="continue-story">Придумать продолжение</button>
         </div>
       </div>
     </article>

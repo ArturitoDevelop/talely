@@ -174,7 +174,7 @@ async function drawBookScenes(redraw = false) {
   } finally {
     drawingBook = null;
     if (displayedBook === book) renderDrawButtons(book, images);
-    else if (!scenePanel.hidden && !sceneControls.hidden) {
+    else if (displayedBook && !scenePanel.hidden && !sceneControls.hidden) {
       const selected = displayedBook;
       const selectedImages = await getSceneImages(selected);
       if (displayedBook === selected) renderDrawButtons(selected, selectedImages);
