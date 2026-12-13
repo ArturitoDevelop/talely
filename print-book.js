@@ -56,23 +56,6 @@ function drawPrintArt(ctx, image, foreground, settings, index, left, top, size) 
   if (!foreground) return;
 
   const leftAligned = index % 2 === 1 || (index === 0 && settings.genre === "adventure");
-  if (settings.hero === "child") {
-    const side = size * .37;
-    const inset = size * .07;
-    const x = leftAligned ? left + inset : left + size - side - inset;
-    const y = top + size - side - inset;
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(x + side / 2, y + side / 2, side / 2, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.drawImage(foreground, x, y, side, side);
-    ctx.restore();
-    ctx.strokeStyle = "#f1d3a1";
-    ctx.lineWidth = 6;
-    ctx.stroke();
-    return;
-  }
-
   const [col, row] = printHeroPositions[settings.hero];
   const tile = foreground.naturalWidth / 3;
   const side = size * (leftAligned ? .46 : index === 2 ? .42 : .52);
@@ -90,7 +73,7 @@ function layoutPrintText(ctx, blocks, width, scale) {
   });
 }
 
-function drawPrintPage(ctx, book, image, foreground, index) {
+function drawPrintPage(ctx, book, image, foreground, index, generated) {
   const { width, height } = printSize;
   const margin = 96;
   const innerWidth = width - margin * 2;
@@ -134,7 +117,8 @@ function drawPrintPage(ctx, book, image, foreground, index) {
   }
   if (artSize < 200) throw new Error("Page content does not fit");
 
-  drawPrintArt(ctx, image, foreground, book.settings, index, Math.round((width - artSize) / 2), top, artSize);
+  drawPrintArt(ctx, image, generated ? null : foreground, generated ? null : book.settings,
+    index, Math.round((width - artSize) / 2), top, artSize);
   top += artSize + 35;
   for (const block of blocks) {
     top += block.space;
@@ -192,10 +176,9 @@ function encodePrintPdf(images) {
   return new Blob(segments, { type: "application/pdf" });
 }
 
-async function createPrintBook(book, artwork) {
+async function createPrintBook(book, artwork, generated = []) {
   const hero = book.settings?.hero;
-  const foregroundUrl = hero === "child" && isBookPortrait(book.portrait) ? book.portrait
-    : Object.hasOwn(printHeroPositions, hero) ? "./assets/story-heroes.png" : "";
+  const foregroundUrl = Object.hasOwn(printHeroPositions, hero) ? "./assets/story-heroes.png" : "";
   const [images, foreground] = await Promise.all([
     Promise.all(artwork.map(loadBookImage)),
     foregroundUrl ? loadBookImage(foregroundUrl) : null,
@@ -207,7 +190,7 @@ async function createPrintBook(book, artwork) {
   const ctx = canvas.getContext("2d");
   const jpegPages = [];
   for (const [index, image] of images.entries()) {
-    drawPrintPage(ctx, book, image, foreground, index);
+    drawPrintPage(ctx, book, image, foreground, index, Boolean(generated[index]));
     const jpeg = await new Promise((resolve, reject) => {
       canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Cannot encode page")), "image/jpeg", .91);
     });

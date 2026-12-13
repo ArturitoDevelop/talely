@@ -51,7 +51,7 @@ function renderLibrary() {
   try {
     books = Object.keys(localStorage)
       .filter((key) => key.startsWith(savedStoryPrefix))
-      .map((key) => JSON.parse(localStorage.getItem(key)))
+      .map((key) => ({ ...JSON.parse(localStorage.getItem(key)), storageKey: key }))
       .filter((book) => book && Number.isFinite(book.createdAt) && Array.isArray(book.paragraphs))
       .sort((first, second) => second.createdAt - first.createdAt);
   } catch {
@@ -83,9 +83,12 @@ function renderLibrary() {
 
 function saveStory(book) {
   try {
-    const createdAt = Date.now();
+    const createdAt = book.createdAt ?? Date.now();
     const suffix = crypto.getRandomValues(new Uint32Array(2)).join("-");
-    localStorage.setItem(`${savedStoryPrefix}${createdAt}-${suffix}`, JSON.stringify({ ...book, createdAt }));
+    const key = book.storageKey ?? `${savedStoryPrefix}${createdAt}-${suffix}`;
+    localStorage.setItem(key, JSON.stringify({ ...book, storageKey: undefined, createdAt }));
+    book.storageKey = key;
+    book.createdAt = createdAt;
   } catch {
     return "Не удалось сохранить сказку в этом браузере.";
   }
@@ -189,7 +192,7 @@ function storyIllustration(index, count) {
 }
 
 function showStory(book, status = "", preview = false) {
-  const { title, paragraphs, moral, question, activity, settings, portrait } = book;
+  const { title, paragraphs, moral, question, activity, settings } = book;
   displayedBook = book;
   storyTitle.textContent = title;
   storyStatus.textContent = status;
@@ -213,11 +216,6 @@ function showStory(book, status = "", preview = false) {
       art.dataset.genre = settings.genre;
       const foreground = settings.hero === "custom" ? "компас и карта" : heroes[settings.hero]?.kind;
       if (foreground) picture.alt += ` На переднем плане — ${foreground}.`;
-      if (settings.hero === "child" && isBookPortrait(portrait)) {
-        const child = page.querySelector(".child-portrait");
-        child.src = portrait;
-        child.hidden = false;
-      }
     }
     page.querySelector("p").textContent = text;
     page.querySelector(".page-number").textContent = String(index + 1);
@@ -230,6 +228,7 @@ function showStory(book, status = "", preview = false) {
   previewActions.hidden = !preview;
   printActions.hidden = preview;
   printStatus.textContent = "";
+  prepareSceneControls(book, preview);
   afterword.hidden = preview;
   continueStory.hidden = !storyHeroSettings(book);
   story.hidden = false;
@@ -309,9 +308,10 @@ downloadBook.addEventListener("click", async () => {
   downloadBook.disabled = true;
   printStatus.textContent = "Готовим PDF…";
   try {
-    const artwork = book.paragraphs.map((_, index) =>
+    const scenes = await getSceneImages(book);
+    const artwork = book.paragraphs.map((_, index) => scenes[index] ||
       `./assets/${storyIllustration(index, book.paragraphs.length).file}`);
-    const pdf = await createPrintBook(book, artwork);
+    const pdf = await createPrintBook(book, artwork, scenes);
     const url = URL.createObjectURL(pdf);
     const link = document.createElement("a");
     link.href = url;

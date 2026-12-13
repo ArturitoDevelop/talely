@@ -12,6 +12,7 @@
   <script src="lessons.js" defer></script>
   <script src="custom-themes.js" defer></script>
   <script src="print-book.js" defer></script>
+  <script src="scene-art.js" defer></script>
   <script src="app.js" defer></script>
   <script src="telegram-demo.js" defer></script>
 </head>
@@ -148,12 +149,24 @@
         <button type="button" class="button-secondary" id="download-book">Скачать PDF для печати</button>
         <span class="form-status" id="print-status" role="status"></span>
       </div>
+      <section id="scene-art-panel" class="scene-art-panel" aria-label="Рисунки с героем" hidden>
+        <div id="scene-art-controls" hidden>
+          <label><input id="scene-art-consent" type="checkbox">
+            Как родитель или опекун, разрешаю отправить фото ребёнка и фрагменты сказки в OpenAI для рисования.
+            <a href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noopener noreferrer">Как OpenAI хранит данные</a>
+          </label>
+          <div class="story-actions">
+            <button type="button" class="button-secondary" id="draw-scenes" disabled>Нарисовать первую сцену</button>
+            <button type="button" class="button-secondary" id="redraw-guide" hidden>Попробовать другой образ</button>
+          </div>
+        </div>
+        <p id="scene-art-status" class="form-status" role="status"></p>
+      </section>
       <ol id="book-pages" class="book-pages" aria-label="Страницы сказки"></ol>
       <template id="book-page-template">
         <li class="book-page">
           <div class="book-art">
             <img class="scene-image" width="512" height="512" alt="">
-            <img class="child-portrait" width="432" height="432" alt="Фото главного героя" hidden>
           </div>
           <p></p>
           <span class="page-number"></span>

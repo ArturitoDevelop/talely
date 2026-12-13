@@ -128,6 +128,11 @@ legend { margin-bottom: 10px; padding: 0; }
 .photo-controls[hidden] { display: none; }
 .photo-controls img { border: 2px solid var(--paper-border); border-radius: 50%; }
 .form-status { color: var(--ink-muted); font-size: 14px; }
+.scene-art-panel { margin-top: 16px; padding: 14px; border: 1px solid var(--paper-border); border-radius: 10px; background: var(--paper-light); }
+.scene-art-panel label { display: block; margin-bottom: 10px; line-height: 1.5; font-size: 14px; }
+.scene-art-panel label[hidden] { display: none; }
+.story .scene-art-panel p { margin: 10px 0 0; font: 14px/1.5 system-ui, sans-serif; }
+.story .scene-art-panel p:empty { display: none; }
 .fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1.2fr); gap: 16px; margin-bottom: 24px; }
 .fields > * { min-width: 0; }
 .fields label { display: block; }
@@ -184,20 +189,6 @@ button span { margin-right: 5px; color: #f7d590; }
 .book-page:nth-child(even) .book-art[data-hero]::after { right: auto; left: 3%; width: 46%; }
 .book-page:nth-child(3) .book-art[data-hero]::after { right: 15%; width: 42%; }
 .book-page:first-child .book-art[data-genre="adventure"]::after { right: auto; left: 3%; }
-.child-portrait {
-  position: absolute;
-  right: 7%;
-  bottom: 6%;
-  width: 37%;
-  height: auto;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border: clamp(2px, .45vw, 5px) solid #f1d3a1;
-  border-radius: 50%;
-  box-shadow: 0 3px 18px #24170db3;
-}
-.book-page:nth-child(even) .child-portrait,
-.book-page:first-child .book-art[data-genre="adventure"] .child-portrait { right: auto; left: 7%; }
 .book-page p { margin: 0; }
 .page-number { grid-column: 1 / -1; justify-self: center; color: var(--ink-accent); font: 1rem/1.2 Georgia, serif; }
 .story p { max-width: 60ch; font: clamp(1.06rem, 1rem + .3vw, 1.25rem)/1.7 Georgia, serif; overflow-wrap: anywhere; }
