@@ -46,7 +46,7 @@ node --env-file=.env server.mjs
 3. Проверьте, что по адресу `https://<ваш-сервис>.onrender.com/api/illustrations` сервер возвращает `"available": true`. Впишите полный адрес API в поле `content` метатега `talely-illustration-api` в [index.html](index.html) и опубликуйте правку на GitHub Pages.
 4. Откройте сказку с фото на сайте или в Telegram Mini App. Введите код демо и подтвердите отправку фото перед запуском. Адрес Mini App в BotFather остаётся прежним.
 
-Blueprint использует бесплатный сервер Render для демо. Первый запрос после простоя может занять около минуты. OpenAI тарифицирует запросы отдельно. [Ограничения бесплатного Render](https://render.com/docs/free) и [стоимость генерации OpenAI](https://developers.openai.com/api/docs/models/gpt-image-2.6-flare).
+Blueprint использует бесплатный сервер Render для демо. Первый запрос после простоя может занять около минуты. Talely рисует через GPT-Image-2.6 Flare с качеством `low` и размером 1024 × 1024. OpenAI тарифицирует текст, входные изображения и готовые рисунки. [Ограничения бесплатного Render](https://render.com/docs/free) и [стоимость генерации OpenAI](https://developers.openai.com/api/docs/guides/image-generation#calculating-costs).
 
 ## Демо в Telegram
 

@@ -15,6 +15,7 @@ const mimeTypes = {
 };
 const openAiUrl = "https://api.openai.com/v1";
 const imageModel = "gpt-image-2.6-flare";
+const imageQuality = "low";
 const jpegPattern = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/;
 const maxBodyBytes = 2_100_000;
 const worldsForArt = {
@@ -72,7 +73,7 @@ async function checkOpenAiModel(apiKey) {
       headers: { Authorization: `Bearer ${apiKey}` },
       signal: AbortSignal.timeout(10_000),
     });
-    if (response.ok) console.info("OpenAI model lookup succeeded", { model: imageModel });
+    if (response.ok) console.info("OpenAI model lookup succeeded", { model: imageModel, quality: imageQuality });
     else await reportOpenAiError(response, "model lookup");
   } catch {
     console.warn("OpenAI model lookup could not connect");
@@ -118,7 +119,7 @@ function buildEdit({ scene, world, reference }, portraitBytes, referenceBytes) {
   const form = new FormData();
   form.set("model", imageModel);
   form.set("size", "1024x1024");
-  form.set("quality", "medium");
+  form.set("quality", imageQuality);
   form.set("output_format", "jpeg");
   form.set("output_compression", "82");
   form.set("prompt", prompt);
