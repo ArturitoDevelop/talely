@@ -138,7 +138,11 @@
           <button type="submit" disabled>Создать сказку <span aria-hidden="true">✦</span></button>
           <button class="button-secondary" type="submit" value="preview" disabled>Посмотреть первую страницу</button>
         </div>
-        <p id="generation-status" class="form-status" role="status"></p>
+        <div id="generation-progress" class="generation-progress" role="status" aria-live="polite" hidden>
+          <span class="generation-spinner" aria-hidden="true"></span>
+          <span id="generation-status">Сочиняем сказку…</span>
+        </div>
+        <p id="generation-error" class="form-status" role="alert"></p>
       </form>
     </section>
 
