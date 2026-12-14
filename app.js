@@ -36,9 +36,6 @@ const storyEndpoint = location.origin === document.querySelector('meta[name="tal
 const printActions = document.querySelector("#print-actions");
 const downloadBook = document.querySelector("#download-book");
 const printStatus = document.querySelector("#print-status");
-const pdfOptions = document.querySelector("#pdf-options");
-const pdfShare = document.querySelector("#share-pdf");
-const pdfLocal = document.querySelector("#local-pdf");
 let pdfState = null;
 
 const workspace = document.querySelector("#workspace");
@@ -631,60 +628,54 @@ form.addEventListener("submit", async (event) => {
 function resetPdf() {
   if (pdfState?.url) URL.revokeObjectURL(pdfState.url);
   pdfState = null;
-  pdfOptions.hidden = true;
-  pdfLocal.removeAttribute("href");
-  downloadBook.hidden = downloadBook.disabled = false;
+  downloadBook.disabled = false;
   printStatus.textContent = "";
 }
 
-function presentPdf(state, pdf, name) {
-  state.file = new File([pdf], name, {type:"application/pdf"});
-  state.url = URL.createObjectURL(state.file);
-  pdfLocal.href = state.url;
-  pdfLocal.download = name;
-  let supportsFiles = false;
+async function savePdf(state) {
   try {
-    supportsFiles = !!navigator.share && !!navigator.canShare?.({ files: [state.file] });
-  } catch {}
-  pdfShare.hidden = !supportsFiles;
-  pdfLocal.hidden = supportsFiles;
-  pdfLocal.textContent = supportsFiles ? "Скачать напрямую" : "Сохранить PDF";
-  downloadBook.hidden = true;
-  pdfOptions.hidden = false;
-  printStatus.textContent = "";
-  (supportsFiles ? pdfShare : pdfLocal).focus({preventScroll:true});
-}
-
-pdfShare.onclick = async () => {
-  const state = pdfState;
-  if (!state?.file) return;
-  try {
-    await navigator.share({ files: [state.file], title: state.file.name });
-    if (pdfState === state) printStatus.textContent = "";
+    if (navigator.share && navigator.canShare?.({ files: [state.file] })) {
+      await navigator.share({ files: [state.file], title: state.file.name });
+      return;
+    }
   } catch (error) {
-    if (pdfState !== state || error.name === "AbortError") return;
-    pdfLocal.hidden = false;
-    printStatus.textContent = "Меню недоступно. Можно скачать файл напрямую.";
+    if (error?.name === "AbortError") return;
   }
-};
+  if (state !== pdfState) return;
+  const link = document.createElement("a");
+  link.href = state.url;
+  link.download = state.file.name;
+  link.hidden = true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
 
 downloadBook.addEventListener("click", async () => {
   const book = displayedBook;
-  const state = pdfState = {};
+  if (!book) return;
+  if (pdfState?.book !== book) pdfState = { book };
+  const state = pdfState;
   downloadBook.disabled = true;
-  printStatus.textContent = "Готовим PDF…";
+  printStatus.textContent = state.file ? "" : "Готовим PDF…";
   try {
-    const scenes = await getSceneImages(book);
-    if (book.scenes && book.paragraphs.some((_, i) => !scenes[i])) {
-      printStatus.textContent = "Дождитесь всех иллюстраций перед сохранением PDF.";
-      return;
+    if (!state.file) {
+      const scenes = await getSceneImages(book);
+      if (book.scenes && book.paragraphs.some((_, i) => !scenes[i])) {
+        printStatus.textContent = "Дождитесь всех иллюстраций перед сохранением PDF.";
+        return;
+      }
+      const artwork = book.paragraphs.map((_, index) => scenes[index] ||
+        `./assets/${storyIllustration(index, book.paragraphs.length).file}`);
+      const pdf = await createPrintBook(book, artwork, scenes);
+      if (state !== pdfState) return;
+      const fileName = book.title.replace(/[^\p{L}\p{N}\s._-]/gu, "").trim() || "Лунная сказка";
+      state.file = new File([pdf], `${fileName}.pdf`, {type:"application/pdf"});
+      state.url = URL.createObjectURL(state.file);
     }
-    const artwork = book.paragraphs.map((_, index) => scenes[index] ||
-      `./assets/${storyIllustration(index, book.paragraphs.length).file}`);
-    const pdf = await createPrintBook(book, artwork, scenes);
     if (state !== pdfState) return;
-    const fileName = book.title.replace(/[^\p{L}\p{N}\s._-]/gu, "").trim() || "Лунная сказка";
-    presentPdf(state, pdf, `${fileName}.pdf`);
+    printStatus.textContent = "";
+    await savePdf(state);
   } catch {
     if (state === pdfState) printStatus.textContent = "Не удалось подготовить PDF. Попробуйте ещё раз.";
   } finally {

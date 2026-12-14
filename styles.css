@@ -314,7 +314,7 @@ button:not(.button-secondary, .button-quiet, .saved-story, .star):hover { box-sh
 @media(max-width:540px) { .masthead-nav { flex-basis:100%; } .filters button { flex-grow:1; } .hero-eyebrow { font-size: 10px; letter-spacing: .08em; white-space: nowrap; margin-bottom: 12px; } .hero::after { inset: 7px; border-radius: 12px; } }
 
 @media (max-width: 540px) {
-  #pdf-options .story-actions > *, #print-actions, #download-book { width: 100%; }
+  #print-actions, #download-book { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sky-star { animation: none; }

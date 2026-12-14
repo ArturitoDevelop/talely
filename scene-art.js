@@ -105,7 +105,7 @@ async function prepareSceneControls(book, autoDraw) {
   renderDrawButtons(book, images);
   const count = images.filter(Boolean).length;
   if (count === book.paragraphs.length) {
-    sceneStatus.textContent = "Все иллюстрации готовы.";
+    scenePanel.hidden = true;
     return;
   }
   if (drawingBook) {
@@ -182,7 +182,13 @@ async function drawBookScenes(redraw = false) {
       : error.message || "Не удалось получить рисунок.";
   } finally {
     drawingBook = null;
-    if (displayedBook === book) renderDrawButtons(book, images);
+    if (displayedBook === book) {
+      renderDrawButtons(book, images);
+      if (persisted && images.filter(Boolean).length === book.paragraphs.length) {
+        scenePanel.hidden = true;
+        sceneStatus.textContent = "";
+      }
+    }
     else if (displayedBook && !scenePanel.hidden) {
       if (book.storageKey && displayedBook.storageKey === book.storageKey) sceneImagesInMemory.delete(displayedBook);
       await prepareSceneControls(displayedBook, false);
