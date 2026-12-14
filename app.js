@@ -442,6 +442,22 @@ function storyHeroSettings(book) {
 
 continueStory.addEventListener("click", () => startSequel(displayedBook));
 
+function nextPart(source) {
+  let latest = source.part;
+  try {
+    for (const book of libraryBooks()) {
+      if (book.seriesId === source.seriesId && Number.isSafeInteger(book.part)) {
+        latest = Math.max(latest, book.part);
+      }
+    }
+  } catch {
+    // The open book still has its own part number if storage is unavailable.
+  }
+  const part = latest + 1;
+  return { seriesId: source.seriesId, seriesTitle: source.title, part,
+    title: `${source.title} · Часть ${part}` };
+}
+
 function startSequel(book) {
   history.replaceState(null, "", "#create");
   const settings = storyHeroSettings(book);
@@ -457,8 +473,13 @@ function startSequel(book) {
   childPhoto.value = "";
   photoStatus.textContent = "";
   updatePortrait(hero === "child" && isBookPortrait(book.portrait) ? book.portrait : "");
-  sequelSource = { ...settings, title: book.title };
-  sequelCaption.textContent = `Продолжение сказки «${sequelSource.title}». Выберите тему нового приключения.`;
+  sequelSource = {
+    title: book.seriesTitle || book.title,
+    seriesId: book.seriesId || book.storageKey || crypto.randomUUID(),
+    part: book.part || 1,
+    heroName,
+  };
+  sequelCaption.textContent = `${nextPart(sequelSource).title}. Выберите тему нового приключения.`;
   sequelNote.hidden = false;
   showHome(createSection);
   createSection.scrollIntoView({ block: "start" });
@@ -488,6 +509,7 @@ form.addEventListener("submit", async (event) => {
   const settings = Object.fromEntries(new FormData(form));
   if (settings.hero === "child" && (!draftPortrait || !settings.heroName.trim())) return;
   const preview = event.submitter?.value === "preview";
+  const source = sequelSource;
   const access = storyAccess.value.trim();
   if (!/^[\x21-\x7e]{16,128}$/.test(access)) {
     generationError.textContent = "Введите код доступа к генерации.";
@@ -509,11 +531,12 @@ form.addEventListener("submit", async (event) => {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-Talely-Access": access },
-      body: JSON.stringify({ settings, sequel: sequelSource }),
+      body: JSON.stringify({ settings, sequel: source && { title: source.title, heroName: source.heroName } }),
     });
     const result = await response.json().catch(() => null);
     if (!response.ok || !result?.book) throw new Error(result?.error || "Не удалось связаться с сервером сказок.");
     const book = { ...result.book, settings };
+    if (source) Object.assign(book, nextPart(source));
     if (settings.hero === "child") book.portrait = draftPortrait;
     sceneAccess.value = access;
     generationError.textContent = "";
