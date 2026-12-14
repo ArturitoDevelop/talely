@@ -171,6 +171,13 @@ async function drawBookScenes(redraw = false) {
       sceneStatus.textContent = `Рисуем сцену ${index + 1} из ${book.paragraphs.length}…`;
       images[index] = await requestScene(book, index, index ? images[0] : undefined, access);
       persisted = await saveSceneImages(book, images);
+      if (persisted) {
+        const saved = readSavedBook(book.storageKey);
+        if (saved) {
+          saved.artAt = Math.max(Date.now(), (saved.artAt || 0) + 1);
+          saveStory(saved);
+        }
+      }
       applySceneImages(book, images);
     }
     const count = images.filter(Boolean).length;

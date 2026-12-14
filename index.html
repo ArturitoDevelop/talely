@@ -39,7 +39,7 @@
     <header class="masthead" id="top">
       <a class="brand" href="#top"><span aria-hidden="true">☾</span> Лунная сказка</a>
       <nav class="masthead-nav" aria-label="Разделы">
-        <a class="start" href="#create">Создать сказку</a>
+        <a class="start" href="#top" aria-current="page">Главная</a>
         <a class="start" href="#library">Мои сказки</a>
       </nav>
     </header>
@@ -73,8 +73,8 @@
             <label class="hero-choice custom-choice"><input type="radio" name="hero" value="custom"><span><span aria-hidden="true">✎</span> Свой герой</span></label>
             <label class="hero-choice custom-choice"><input type="radio" name="hero" value="child"><span><span aria-hidden="true">✦</span> Мой ребёнок</span></label>
           </div>
-          <label class="custom-hero" hidden>Кого добавить в сказку?
-            <input name="customHero" type="text" maxlength="65" pattern=".*\S.*" placeholder="Например, фея с серебряными крыльями" required disabled>
+          <label class="custom-hero" hidden>Кто ваш герой и как его зовут?
+            <input name="customHero" type="text" maxlength="110" pattern=".*\S.*" placeholder="Например, динозавр Жора" required disabled>
           </label>
           <div id="child-photo-field" class="photo-field" hidden>
             <label for="child-photo">Фото ребёнка</label>
@@ -146,8 +146,33 @@
       </form>
     </section>
 
-    <section id="library" class="card library" aria-labelledby="library-title" tabindex="-1">
+    <aside id="recent" class="card library" hidden>
+      <h2>Придумать продолжение</h2>
+      <ul class="saved-stories" id="recent-books"></ul>
+      <a class="start" href="#library">Все мои сказки →</a>
+    </aside>
+    <section id="library" hidden class="card library" aria-labelledby="library-title" tabindex="-1">
       <h2 id="library-title">Мои сказки</h2>
+      <details class="sync">
+        <summary>Синхронизация устройств</summary>
+        <p>На первом устройстве создайте ключ. На втором вставьте его и нажмите «Подключить». Книги обоих устройств, включая фото, рисунки и избранное, объединятся. Храните ключ в секрете.</p>
+        <p>Копии на сервере зашифрованы и могут исчезнуть при перезапуске. Для первого переноса откройте приложение на обоих устройствах.</p>
+        <label>Код доступа к генерации<input id="sync-access" type="password" autocomplete="off"></label>
+        <label>Личный ключ библиотеки<input id="family-key" type="password" autocomplete="off" placeholder="Вставьте ключ с другого устройства"></label>
+        <div class="story-actions">
+          <button id="new-key" class="button-secondary">Создать ключ</button>
+          <button id="connect">Подключить</button>
+          <button id="copy-key" hidden>Скопировать ключ</button>
+          <button id="refresh-sync" hidden class="button-secondary">Синхронизировать</button>
+          <button id="disconnect" hidden class="button-quiet">Отключить</button>
+        </div>
+      </details>
+      <p id="sync-status" role="status"></p>
+      <div class="filters">
+        <input type="search" id="book-search" aria-label="Поиск по названию или герою" placeholder="Название или герой">
+        <button id="favorites" aria-pressed="false" class="button-secondary">☆ Избранное</button>
+      </div>
+      <p id="book-count" role="status"></p>
       <div id="library-placeholder" class="library-placeholder">
         <span aria-hidden="true">☾</span>
         <p id="library-empty">Здесь появятся сказки, которые вы создадите в этом браузере.</p>

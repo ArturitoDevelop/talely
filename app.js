@@ -93,14 +93,36 @@ function readSavedBook(key) {
   return null;
 }
 
+const bookSearch = document.querySelector("#book-search");
+const favorites = document.querySelector("#favorites");
+const recent = document.querySelector("#recent");
+const recentBooks = document.querySelector("#recent-books");
+bookSearch.oninput = () => renderLibrary();
+favorites.onclick = () => {
+  const active = favorites.getAttribute("aria-pressed") !== "true";
+  favorites.setAttribute("aria-pressed", String(active));
+  favorites.textContent = active ? "★ Избранное" : "☆ Избранное";
+  renderLibrary();
+};
+
+function libraryBooks() {
+  return Object.keys(localStorage).filter(key => key.startsWith(savedStoryPrefix))
+    .map(readSavedBook).filter(Boolean).sort((a,b) => b.createdAt - a.createdAt);
+}
+
+function sequelButton(book) {
+  const button = document.createElement("button");
+  button.className = "button-secondary";
+  button.textContent = "Придумать продолжение";
+  button.setAttribute("aria-label", "Придумать продолжение — " + book.title);
+  button.onclick = () => startSequel(book);
+  return button;
+}
+
 function renderLibrary() {
   let books;
   try {
-    books = Object.keys(localStorage)
-      .filter((key) => key.startsWith(savedStoryPrefix))
-      .map(readSavedBook)
-      .filter(Boolean)
-      .sort((first, second) => second.createdAt - first.createdAt);
+    books = libraryBooks();
   } catch {
     libraryEmpty.textContent = "Не удалось открыть сохранённые сказки в этом браузере.";
     libraryPlaceholder.hidden = false;
@@ -108,6 +130,25 @@ function renderLibrary() {
     return;
   }
 
+  const latest = books.filter(storyHeroSettings).slice(0, 3);
+  recent.hidden = !latest.length;
+  recentBooks.replaceChildren(...latest.map(book => {
+    const row = document.createElement("li");
+    const title = document.createElement("strong");
+    title.textContent = book.title;
+    row.append(title, sequelButton(book));
+    return row;
+  }));
+  const total = books.length;
+  const normalize = value => value.toLowerCase().replaceAll("ё", "е");
+  const query = normalize(bookSearch.value.trim());
+  const starred = favorites.getAttribute("aria-pressed") === "true";
+  books = books.filter(book => {
+    const settings = book.settings || {};
+    return (!starred || book.favorite) && normalize([book.title, settings.heroName,
+      settings.customHero, heroes[settings.hero]?.kind].join(" ")).includes(query);
+  });
+  document.querySelector("#book-count").textContent = total ? "Показано " + books.length + " из " + total : "";
   const items = books.map((book) => {
     const item = document.createElement("li");
     const open = document.createElement("button");
@@ -136,12 +177,25 @@ function renderLibrary() {
       returnTarget = open;
       showStory(book);
     });
-    item.append(open);
+    const star = document.createElement("button");
+    star.className = "star button-quiet";
+    star.textContent = book.favorite ? "★" : "☆";
+    star.setAttribute("aria-label", "Избранное — " + book.title);
+    star.setAttribute("aria-pressed", String(Boolean(book.favorite)));
+    star.onclick = () => {
+      book.favorite = !book.favorite;
+      book.favoriteAt = Math.max(Date.now(), (book.favoriteAt || 0) + 1);
+      const message = saveStory(book);
+      if (message.startsWith("Не удалось")) document.querySelector("#book-count").textContent = message;
+    };
+    item.append(open, star);
+    if (storyHeroSettings(book)) item.append(sequelButton(book));
     return item;
   });
   savedStories.replaceChildren(...items);
   savedStories.hidden = items.length === 0;
-  libraryEmpty.textContent = "Здесь появятся сказки, которые вы создадите в этом браузере.";
+  libraryEmpty.textContent = query ? "Ничего не найдено. Попробуйте другое название или имя."
+    : starred ? "Нажмите ☆ рядом со сказкой, чтобы добавить её в избранное." : "Здесь появятся ваши сказки.";
   libraryPlaceholder.hidden = items.length > 0;
 }
 
@@ -153,6 +207,7 @@ function saveStory(book) {
     localStorage.setItem(key, JSON.stringify({ ...book, storageKey: undefined, createdAt }));
     book.storageKey = key;
     book.createdAt = createdAt;
+    window.dispatchEvent(new Event("talely-change"));
   } catch {
     return "Не удалось сохранить сказку в этом браузере.";
   }
@@ -166,6 +221,8 @@ function updateCustomFields() {
   childPhoto.disabled = !isChild;
   childPhoto.required = isChild && !draftPortrait;
   photoField.hidden = !isChild;
+  heroName.disabled = hero.value === "custom";
+  heroName.parentElement.hidden = heroName.disabled;
   heroName.required = isChild;
   heroName.pattern = isChild ? ".*\\S.*" : ".*";
   heroName.placeholder = isChild ? "Имя ребёнка" : "Например, Рыжик";
@@ -260,19 +317,30 @@ function storyIllustration(index, count) {
 function showHome(target) {
   story.hidden = true;
   displayedBook = null;
-  welcome.hidden = false;
+  const shelf = target === library || library.contains(target);
+  library.hidden = !shelf;
+  createSection.hidden = welcome.hidden = shelf;
+  workspace.classList.toggle("shelf", shelf);
+  for (const link of masthead.querySelectorAll("nav a")) {
+    if ((link.hash === "#library") === shelf) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
   workspace.hidden = false;
   target.focus({ preventScroll: true });
   target.scrollIntoView({ block: "nearest" });
 }
 
 for (const link of document.querySelectorAll('a[href="#create"], a[href="#library"], a[href="#top"]')) {
-  link.addEventListener("click", () => {
+  link.addEventListener("click", event => {
+    event.preventDefault();
+    history.replaceState(null, "", link.hash);
     const target = document.querySelector(link.hash);
-    showHome(target === masthead ? link : target);
+    showHome(target);
+    target.scrollIntoView({block:"start"});
   });
 }
 
+if (location.hash === "#library") showHome(library);
 leaveStory.addEventListener("click", () => showHome(returnTarget.isConnected ? returnTarget : library));
 
 function goToPage(index, focus = false) {
@@ -372,25 +440,29 @@ function storyHeroSettings(book) {
   return { hero: preset || "custom", heroName: named?.[1] ?? "", customHero: preset ? "" : kind, world, customWorld };
 }
 
-continueStory.addEventListener("click", () => {
-  const settings = storyHeroSettings(displayedBook);
+continueStory.addEventListener("click", () => startSequel(displayedBook));
+
+function startSequel(book) {
+  history.replaceState(null, "", "#create");
+  const settings = storyHeroSettings(book);
   if (!settings) return;
   const { hero, heroName, customHero, world, customWorld, genre, lesson } = settings;
   for (const [field, value] of Object.entries({ hero, heroName, customHero, world, customWorld, genre })) {
-    if (value !== undefined) form.elements[field].value = value;
+    form.elements[field].value = value ?? (field === "genre" ? "bedtime" : field === "world" ? "forest" : "");
   }
+  if (hero === "custom" && heroName) form.elements.customHero.value = [customHero, heroName].join(" ");
   form.elements.lesson.value = lesson === "help" ? "turns" : "help";
   form.elements.customTheme.value = "";
   photoVersion++;
   childPhoto.value = "";
   photoStatus.textContent = "";
-  updatePortrait(hero === "child" && isBookPortrait(displayedBook.portrait) ? displayedBook.portrait : "");
-  sequelSource = { ...settings, title: displayedBook.title };
+  updatePortrait(hero === "child" && isBookPortrait(book.portrait) ? book.portrait : "");
+  sequelSource = { ...settings, title: book.title };
   sequelCaption.textContent = `Продолжение сказки «${sequelSource.title}». Выберите тему нового приключения.`;
   sequelNote.hidden = false;
   showHome(createSection);
   createSection.scrollIntoView({ block: "start" });
-});
+}
 
 function endSequel() {
   sequelSource = null;
@@ -482,3 +554,166 @@ downloadBook.addEventListener("click", async () => {
     downloadBook.disabled = false;
   }
 });
+
+// Pair devices without sharing the generation password or sending the library key.
+(() => {
+  const field = id => document.getElementById(id);
+  const secret = field("family-key");
+  const password = field("sync-access");
+  const status = field("sync-status");
+  const storeKey = "talely:pair:v1";
+  const utf = new TextEncoder();
+  const hex = bytes => Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2, "0")).join("");
+  const digest = async text => hex(await crypto.subtle.digest("SHA-256", utf.encode(text)));
+  let pair, busy = false, timer;
+  try { pair = JSON.parse(localStorage.getItem(storeKey)); } catch {}
+  function controls() {
+    secret.value = pair?.key || "";
+    secret.readOnly = !!pair;
+    secret.type = "password";
+    password.parentElement.hidden = !!pair;
+    for (const id of ["new-key","connect"]) field(id).hidden = !!pair;
+    for (const id of ["copy-key","disconnect","refresh-sync"]) field(id).hidden = !pair;
+  }
+  async function encrypt(value, key) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const data = new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv}, key, utf.encode(JSON.stringify(value))));
+    let raw = String.fromCharCode(...iv);
+    for (let i=0; i<data.length; i+=8192) raw += String.fromCharCode(...data.subarray(i,i+8192));
+    return btoa(raw);
+  }
+  async function decrypt(body, key) {
+    const bytes = Uint8Array.from(atob(body), c => c.charCodeAt(0));
+    const data = await crypto.subtle.decrypt({name:"AES-GCM",iv:bytes.slice(0,12)}, key, bytes.subarray(12));
+    return JSON.parse(new TextDecoder().decode(data));
+  }
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(() => sync(), 1200);
+  }
+  async function sync(candidate = pair) {
+    if (!candidate || busy) return;
+    if (drawingBook && pair) return;
+    busy = true;
+    field("disconnect").disabled = true;
+    field("connect").disabled = true;
+    try {
+      const vault = await digest("vault:" + candidate.key);
+      const key = await crypto.subtle.importKey("raw", utf.encode(candidate.key), "AES-GCM", false, ["encrypt","decrypt"]);
+      async function request(action, params = {}) {
+        const response = await fetch(storyEndpoint.replace(/stories$/, "library"), {
+          method:"POST", headers:{"Content-Type":"application/json","X-Talely-Access":candidate.token},
+          body:JSON.stringify({action,vault,...params}), signal:AbortSignal.timeout(90000)
+        });
+        if (!response.ok) throw new Error(String(response.status));
+        return response.json();
+      }
+      if (!pair) status.textContent = "Подключаем библиотеку…";
+      const index = await request("list");
+      if (!pair) {
+        localStorage.setItem(storeKey, JSON.stringify(candidate));
+        pair = candidate;
+        password.value = "";
+        controls();
+      }
+      const local = new Map();
+      for (const book of libraryBooks()) local.set(await digest(book.storageKey), book.storageKey);
+      const ids = new Set([...Object.keys(index), ...local.keys()]);
+      let changed = false;
+      for (const id of ids) {
+        let storageKey = local.get(id);
+        const revision = index[id] || "";
+        const stamp = "talely:rev:" + vault + id;
+        const version = book => [book.favoriteAt || 0, book.artAt || 0].join("-");
+        let book = storageKey && readSavedBook(storageKey);
+        if (book && revision && localStorage.getItem(stamp) === revision + version(book)) continue;
+        status.textContent = "Обновляем книги и иллюстрации…";
+        let remote;
+        if (revision) {
+          remote = await decrypt((await request("get", {id, revision})).body, key);
+          storageKey = remote.book.storageKey;
+          if (!storageKey.startsWith(savedStoryPrefix) || await digest(storageKey) !== id ||
+              !Array.isArray(remote.book.paragraphs) || !Array.isArray(remote.images)) throw new Error();
+          book = readSavedBook(storageKey);
+        }
+        const original = book && version(book);
+        const images = book ? await getSceneImages(book) : [];
+        const merged = {...(book || remote.book)};
+        if (remote && !drawingBook) {
+          const incoming = remote.book;
+          if (!book || (incoming.favoriteAt || 0) > (book.favoriteAt || 0)) {
+            merged.favorite = incoming.favorite;
+            merged.favoriteAt = incoming.favoriteAt;
+          }
+          let artChanged = false;
+          remote.images.forEach((image, i) => {
+            if (isSceneImage(image) && (!images[i] || (incoming.artAt || 0) > (book?.artAt || 0))) {
+              images[i] = image;
+              artChanged = true;
+            }
+          });
+          if (artChanged && !await saveSceneImages(merged, images)) throw new Error("quota");
+          merged.artAt = Math.max(incoming.artAt || 0, book?.artAt || 0);
+          const fresh = readSavedBook(storageKey);
+          if (fresh && version(fresh) !== original) { schedule(); continue; }
+          localStorage.setItem(storageKey, JSON.stringify(merged));
+          changed = true;
+        } else if (remote) { schedule(); return; }
+        let next = revision;
+        if (!remote || version(merged) !== version(remote.book) ||
+            images.filter(Boolean).length > remote.images.filter(Boolean).length) {
+          const body = await encrypt({book:merged,images}, key);
+          next = (await request("put", {id, revision, body})).revision;
+        }
+        localStorage.setItem(stamp, next + version(merged));
+      }
+      if (changed) renderLibrary();
+      status.textContent = "Синхронизация включена · " + new Date().toLocaleTimeString("ru", {hour:"2-digit",minute:"2-digit"});
+    } catch (error) {
+      renderLibrary();
+      if (error.message === "409") schedule();
+      status.textContent = error.message === "401" ? "Проверьте код доступа к генерации."
+        : error.message === "413" || error.message === "quota" || error.name === "QuotaExceededError"
+        ? "Не хватает места для всех книг. Сохраните важные сказки в PDF."
+        : "Синхронизация прервалась. Локальные книги доступны. Повторите попытку.";
+    } finally {
+      busy = false;
+      field("disconnect").disabled = field("connect").disabled = false;
+    }
+  }
+  field("new-key").onclick = () => {
+    secret.value = hex(crypto.getRandomValues(new Uint8Array(16)));
+    secret.type = "text";
+    status.textContent = "Ключ создан. Введите код доступа и нажмите «Подключить».";
+    password.value ||= storyAccess.value;
+  };
+  field("connect").onclick = async () => {
+    const key = secret.value.trim().toLowerCase();
+    const code = password.value.trim() || storyAccess.value.trim();
+    if (!/^[a-f0-9]{32}$/.test(key)) return status.textContent = "Создайте ключ или вставьте его целиком.";
+    if (!code && location.origin === sceneApi.dataset.origin) return status.textContent = "Введите код доступа к генерации.";
+    await sync({key, token: await digest("library:" + code)});
+  };
+  field("copy-key").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(pair.key);
+      status.textContent = "Ключ скопирован. Вставьте его на втором устройстве.";
+    } catch { secret.type = "text"; secret.select(); status.textContent = "Скопируйте выделенный ключ."; }
+  };
+  field("disconnect").onclick = () => {
+    localStorage.removeItem(storeKey);
+    pair = null;
+    controls();
+    status.textContent = "Устройство отключено. Книги остались в браузере.";
+  };
+  field("refresh-sync").onclick = () => sync();
+  window.addEventListener("talely-change", schedule);
+  window.addEventListener("online", schedule);
+  window.addEventListener("storage", event => {
+    if (event.key === storeKey || event.key === null) location.reload();
+  });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) schedule(); });
+  setInterval(() => { if (!document.hidden) sync(); }, 30000);
+  controls();
+  sync();
+})();

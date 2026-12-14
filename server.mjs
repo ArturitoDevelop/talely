@@ -1,5 +1,5 @@
-import { createHash, timingSafeEqual } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
+import { mkdir, readdir, rename, stat, unlink, writeFile, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -64,7 +64,7 @@ function validStorySettings(settings) {
     && allowed(settings.world, ["forest", "island", "sea", "custom"])
     && allowed(settings.genre, ["bedtime", "adventure"])
     && allowed(settings.lesson, ["teeth", "hands", "toys", "sleep", "help", "turns", "custom"])
-    && short(settings.heroName, 40) && short(settings.customHero, 65)
+    && short(settings.heroName, 40) && short(settings.customHero, 110)
     && short(settings.customWorld, 100) && short(settings.customTheme, 160)
     && (settings.hero !== "custom" || settings.customHero.trim())
     && (settings.hero !== "child" || settings.heroName.trim())
@@ -134,13 +134,13 @@ async function checkOpenAiModel(apiKey) {
   }
 }
 
-async function readJson(req) {
+async function readJson(req, limit = maxBodyBytes) {
   let length = 0;
   const chunks = [];
   try {
     for await (const chunk of req.iterator({ destroyOnReturn: false })) {
       length += chunk.length;
-      if (length > maxBodyBytes) return null;
+      if (length > limit) return null;
       chunks.push(chunk);
     }
     return JSON.parse(Buffer.concat(chunks).toString("utf8"));
@@ -192,6 +192,8 @@ export function createTalelyServer({
   let attempts = 0;
   let drawing = false;
   let writing = false;
+  let libraryBusy = false;
+  const libraryDir = process.env.TALELY_LIBRARY_DIR || resolve(fileURLToPath(root), ".talely-library");
 
   return createServer(async (req, res) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -214,7 +216,7 @@ export function createTalelyServer({
       return json(res, 400, { error: "Неверный адрес." });
     }
     if (path === "/healthz" && req.method === "GET") return json(res, 200, { ok: true });
-    if (path === "/api/illustrations" || path === "/api/stories") {
+    if (path === "/api/illustrations" || path === "/api/stories" || path === "/api/library") {
       const isStory = path === "/api/stories";
       const crossOrigin = Boolean(accessDigest && frontendOrigin && origin === frontendOrigin);
       if (frontendOrigin) res.setHeader("Vary", "Origin");
@@ -226,6 +228,44 @@ export function createTalelyServer({
       if (req.method === "OPTIONS" && crossOrigin) {
         res.writeHead(204, { "Cache-Control": "no-store" });
         return res.end();
+      }
+      if (path === "/api/library") {
+        if (req.method !== "POST" || (!crossOrigin && ![`http://${host}`, `https://${host}`].includes(origin))) {
+          return json(res, 403, {});
+        }
+        // A separate, scoped credential lets paired browsers sync without saving the generation code.
+        if (accessDigest && !timingSafeEqual(hash(req.headers["x-talely-access"] ?? ""),
+          hash(hash("library:" + accessCode).toString("hex")))) return json(res, 401, {});
+        const data = await readJson(req, 12_000_000);
+        if (typeof data?.vault !== "string" || !/^[a-f0-9]{64}$/.test(data.vault)) return json(res, 400, {});
+        const dir = resolve(libraryDir, data.vault);
+        try {
+          await mkdir(dir, { recursive: true, mode: 0o700 });
+          const files = (await readdir(dir)).filter(name => /^[a-f0-9]{64}\.[a-f0-9]{32}$/.test(name));
+          const entries = Object.fromEntries(files.map(name => name.split(".")));
+          if (data.action === "list") return json(res, 200, entries);
+          const { id, revision, body } = data;
+          if (typeof id !== "string" || !/^[a-f0-9]{64}$/.test(id)) return json(res, 400, {});
+          if ((entries[id] || "") !== revision) return json(res, 409, {});
+          const prior = resolve(dir, id + "." + revision);
+          if (data.action === "get" && revision) return json(res, 200, { body: await readFile(prior, "ascii") });
+          if (data.action !== "put" || typeof body !== "string" || !/^[A-Za-z0-9+/=]+$/.test(body)) return json(res, 400, {});
+          if (!revision && files.length >= 100) return json(res, 413, {});
+          if (libraryBusy) return json(res, 409, {});
+          libraryBusy = true;
+          try {
+            const names = await readdir(dir);
+            if (names.find(name => name.startsWith(id + ".")) !== (revision ? id + "." + revision : undefined)) return json(res, 409, {});
+            const sizes = await Promise.all(names.map(name => stat(resolve(dir, name))));
+            if (sizes.reduce((n, file) => n + file.size, body.length) > 160_000_000) return json(res, 413, {});
+            const next = randomBytes(16).toString("hex");
+            const temp = resolve(dir, "pending");
+            await writeFile(temp, body, { mode: 0o600 });
+            await rename(temp, resolve(dir, id + "." + next));
+            if (revision) await unlink(prior);
+            return json(res, 200, { revision: next });
+          } finally { libraryBusy = false; }
+        } catch { return json(res, 503, {}); }
       }
       if (req.method === "GET") {
         return json(res, 200, { available: Boolean(apiKey), requiresAccess: Boolean(accessDigest) });
