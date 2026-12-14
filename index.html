@@ -15,7 +15,7 @@
   <script src="custom-themes.js" defer></script>
   <script src="print-book.js" defer></script>
   <script src="scene-art.js?v=no-device-sync" defer></script>
-  <script src="app.js?v=recent-library" defer></script>
+  <script src="app.js?v=save-pdf-label" defer></script>
   <script src="telegram-demo.js" defer></script>
 </head>
 <body>
@@ -176,14 +176,14 @@
       <div class="reader-tools">
         <p id="story-length" class="story-length"></p>
         <div id="print-actions" class="story-actions" hidden>
-          <button type="button" class="button-secondary" id="download-book">Сохранить или отправить PDF</button>
+          <button type="button" class="button-secondary" id="download-book">Сохранить PDF</button>
         </div>
       </div>
       <div id="story-status" class="story-status" role="status"></div>
       <section id="pdf-options" class="scene-art-panel" aria-label="Сохранение книги" hidden>
         <div class="story-actions">
-          <button type="button" id="share-pdf">Поделиться PDF</button>
-          <a id="local-pdf" class="button-link button-secondary" download>Скачать PDF</a>
+          <button type="button" id="share-pdf">Сохранить PDF</button>
+          <a id="local-pdf" class="button-link button-secondary" download>Сохранить PDF</a>
         </div>
         <p id="pdf-help"></p>
         <details id="pdf-transfer" hidden>

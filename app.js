@@ -659,8 +659,10 @@ function presentPdf(state, pdf, name) {
     supportsFiles = !!navigator.share && !!navigator.canShare?.({ files: [state.file] });
   } catch {}
   pdfShare.hidden = !supportsFiles;
+  pdfLocal.hidden = supportsFiles;
+  pdfLocal.textContent = supportsFiles ? "Скачать напрямую" : "Сохранить PDF";
   pdfHelp.textContent = supportsFiles
-    ? "Нажмите «Поделиться PDF», чтобы отправить книгу или выбрать «Сохранить в Файлы» на iPhone."
+    ? "Нажмите «Сохранить PDF» и выберите, куда сохранить или кому отправить книгу."
     : "Если откроется просмотр PDF, нажмите значок «Поделиться» и выберите приложение или «Сохранить в Файлы».";
   const tg = window.Telegram?.WebApp;
   const inTelegram = document.documentElement.classList.contains("telegram-demo");
@@ -670,7 +672,7 @@ function presentPdf(state, pdf, name) {
   pdfCode.parentElement.hidden = !!(sceneAccess.value || storyAccess.value);
   downloadBook.hidden = true;
   pdfOptions.hidden = false;
-  printStatus.textContent = "PDF готов. Выберите способ сохранения или отправки.";
+  printStatus.textContent = "PDF готов. Нажмите «Сохранить PDF», чтобы выбрать место сохранения или отправить книгу.";
   (supportsFiles ? pdfShare : pdfLocal).focus({preventScroll:true});
 }
 
@@ -683,7 +685,8 @@ pdfShare.onclick = async () => {
   } catch (error) {
     if (pdfState !== state || error.name === "AbortError") return;
     if (!pdfTransfer.hidden) pdfTransfer.open = true;
-    printStatus.textContent = "Меню недоступно. Выберите другой способ сохранения.";
+    pdfLocal.hidden = false;
+    printStatus.textContent = "Меню недоступно. Можно скачать файл напрямую.";
   }
 };
 
