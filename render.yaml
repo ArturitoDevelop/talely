@@ -17,3 +17,5 @@ services:
         sync: false
       - key: TALELY_ACCESS_CODE
         sync: false
+      - key: TALELY_TELEGRAM_WEBHOOK_SECRET
+        sync: false

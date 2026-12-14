@@ -19,6 +19,7 @@ const imageQuality = "low";
 const storyModel = "gpt-6-luna";
 const jpegPattern = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/;
 const maxBodyBytes = 2_100_000;
+const telegramAppUrl = "https://arturitodevelop.github.io/talely/";
 const storySchema = {
   type: "object",
   additionalProperties: false,
@@ -186,10 +187,12 @@ function buildIllustration({ hero, world, scene, description }, portraitBytes, r
 }
 
 export function createTalelyServer({
-  apiKey, password = "", accessCode = "", frontendOrigin = "", imageLimit = 20, requestImage = fetch,
+  apiKey, password = "", accessCode = "", frontendOrigin = "", imageLimit = 20,
+  telegramWebhookSecret = "", requestImage = fetch,
 } = {}) {
   const passwordDigest = password ? hash(`Basic ${Buffer.from(`talely:${password}`).toString("base64")}`) : null;
   const accessDigest = accessCode ? hash(accessCode) : null;
+  const telegramDigest = telegramWebhookSecret ? hash(telegramWebhookSecret) : null;
   let attempts = 0;
   let drawing = false;
   let writing = false;
@@ -250,6 +253,39 @@ export function createTalelyServer({
 
   return createServer(async (req, res) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
+    let path;
+    try {
+      path = new URL(req.url, "http://localhost").pathname;
+    } catch {
+      return json(res, 400, { error: "Неверный адрес." });
+    }
+    if (path === "/telegram/webhook") {
+      if (req.method !== "POST") return json(res, 405, { error: "Метод не поддерживается." });
+      const suppliedSecret = req.headers["x-telegram-bot-api-secret-token"];
+      if (!telegramDigest || typeof suppliedSecret !== "string" ||
+          !timingSafeEqual(telegramDigest, hash(suppliedSecret))) {
+        return json(res, 403, { error: "Доступ запрещён." });
+      }
+      if (!req.headers["content-type"]?.startsWith("application/json")) {
+        return json(res, 415, { error: "Неверный формат запроса." });
+      }
+      if (Number(req.headers["content-length"]) > maxBodyBytes) {
+        return json(res, 413, { error: "Слишком большой запрос." });
+      }
+      const update = await readJson(req);
+      if (!update || typeof update !== "object") return json(res, 400, { error: "Неверное сообщение." });
+      const message = update.message;
+      if (message?.chat?.type !== "private" || !Number.isSafeInteger(message.chat.id) ||
+          typeof message.text !== "string") return json(res, 200, {});
+      return json(res, 200, {
+        method: "sendMessage",
+        chat_id: message.chat.id,
+        text: "Привет! 🌙 Давай придумаем сказку с твоим героем. Выбери персонажа, место действия и полезную привычку — получится книжка на 5 страниц с рисунками. Нажми кнопку, чтобы начать ✨",
+        reply_markup: { inline_keyboard: [[{
+          text: "Открыть сказки ✨", web_app: { url: telegramAppUrl },
+        }]] },
+      });
+    }
     const host = req.headers.host ?? "";
     const origin = req.headers.origin;
     const loopback = /^(?:127\.0\.0\.1|localhost)(?::\d+)?$/i.test(host)
@@ -262,12 +298,6 @@ export function createTalelyServer({
       return json(res, 401, { error: "Нужен доступ к закрытому демо." });
     }
 
-    let path;
-    try {
-      path = new URL(req.url, "http://localhost").pathname;
-    } catch {
-      return json(res, 400, { error: "Неверный адрес." });
-    }
     if (path === "/healthz" && req.method === "GET") return json(res, 200, { ok: true });
     if (path === "/api/illustrations" || path === "/api/stories") {
       const isStory = path === "/api/stories";
@@ -393,6 +423,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const accessCode = process.env.TALELY_ACCESS_CODE || "";
   const frontendOrigin = process.env.TALELY_FRONTEND_ORIGIN || "";
   const imageLimit = Number(process.env.TALELY_IMAGE_LIMIT ?? 20);
+  const telegramWebhookSecret = process.env.TALELY_TELEGRAM_WEBHOOK_SECRET || "";
   if ((!["127.0.0.1", "localhost"].includes(host) || frontendOrigin) && (!password && !accessCode)) {
     throw new Error("Set an access code or demo password for non-local use");
   }
@@ -404,8 +435,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     throw new Error("TALELY_FRONTEND_ORIGIN must be an HTTPS origin without a path");
   }
   if (!Number.isSafeInteger(imageLimit) || imageLimit < 1) throw new Error("Invalid demo image limit");
+  if (telegramWebhookSecret && !/^[A-Za-z0-9_-]{32,256}$/.test(telegramWebhookSecret)) {
+    throw new Error("TALELY_TELEGRAM_WEBHOOK_SECRET must contain 32-256 URL-safe ASCII characters");
+  }
   const apiKey = process.env.OPENAI_API_KEY?.trim();
-  createTalelyServer({ apiKey, password, accessCode, frontendOrigin, imageLimit }).listen(port, host, () => {
+  createTalelyServer({ apiKey, password, accessCode, frontendOrigin, imageLimit, telegramWebhookSecret }).listen(port, host, () => {
     console.log(`Talely listening at http://${host}:${port}`);
     checkOpenAiModel(apiKey);
   });

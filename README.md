@@ -52,6 +52,8 @@ Blueprint использует бесплатный сервер Render для �
 
 В [@BotFather](https://t.me/BotFather) выберите бота и настройте **Main Mini App**. В качестве URL укажите `https://arturitodevelop.github.io/talely/`. После подключения приложение открывается из профиля бота и по ссылке `https://t.me/имя_бота?startapp`.
 
+Чтобы бот отвечал на `/start`, задайте в Render переменную `TALELY_TELEGRAM_WEBHOOK_SECRET`: случайную строку из 32–256 символов `A-Z`, `a-z`, `0-9`, `_`, `-`. Затем зарегистрируйте webhook через Telegram Bot API: URL `https://talely-illustrations.onrender.com/telegram/webhook`, параметр `secret_token` — та же строка, `allowed_updates` — `["message"]`. Для вызова `setWebhook` нужен токен бота из BotFather. Не добавляйте токен и секрет в репозиторий. Сервер проверяет секретный заголовок Telegram и отвечает на сообщения кнопкой открытия Mini App; токен бота на сервере не хранится.
+
 В Telegram сказки сохраняются в локальной библиотеке клиента. Приложение использует Telegram WebApp для оформления панели и отступов вокруг интерфейса. [Документация Telegram Mini Apps](https://core.telegram.org/bots/webapps).
 
 Аватар и тексты профиля [@talelybot](https://t.me/talelybot) сохранены в [TELEGRAM_BOT_PROFILE.md](TELEGRAM_BOT_PROFILE.md).
