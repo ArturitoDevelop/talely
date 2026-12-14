@@ -86,22 +86,21 @@ function renderDrawButtons(book, images) {
   const count = images.filter(Boolean).length;
   const complete = count === book.paragraphs.length;
   sceneControls.hidden = complete || Boolean(drawingBook);
-  drawScenes.textContent = count ? "Дорисовать страницы" : showingPreview ? "Нарисовать первую сцену" : "Нарисовать иллюстрации";
-  drawScenes.hidden = showingPreview && !!images[0];
+  drawScenes.textContent = count ? "Дорисовать страницы" : "Нарисовать иллюстрации";
   drawScenes.disabled = !/^[\x21-\x7e]{16,128}$/.test(sceneAccess.value.trim());
   redrawGuide.hidden = count !== 1 || !images[0];
   redrawGuide.disabled = drawScenes.disabled;
   downloadBook.disabled = Boolean(book.scenes && !complete);
 }
 
-async function prepareSceneControls(book, preview, autoDraw) {
+async function prepareSceneControls(book, autoDraw) {
   sceneControls.hidden = true;
   sceneStatus.textContent = "";
   scenePanel.hidden = !book.settings?.hero || (book.settings.hero === "child" && !isBookPortrait(book.portrait));
   downloadBook.disabled = Boolean(book.scenes);
   if (scenePanel.hidden) return;
   const images = await getSceneImages(book);
-  if (displayedBook !== book || preview !== showingPreview) return;
+  if (displayedBook !== book) return;
   applySceneImages(book, images);
   renderDrawButtons(book, images);
   const count = images.filter(Boolean).length;
@@ -113,14 +112,7 @@ async function prepareSceneControls(book, preview, autoDraw) {
     sceneStatus.textContent = "Дождитесь завершения текущего рисунка.";
     return;
   }
-  if (autoDraw && !drawScenes.disabled) {
-    if (!preview && images[0] && book.storageKey && await saveSceneImages(book, images)) {
-      book.artAt = Date.now();
-      saveStory(book);
-    }
-    if (displayedBook === book) return drawBookScenes();
-    return;
-  }
+  if (autoDraw && !drawScenes.disabled) return drawBookScenes();
   sceneStatus.textContent = count ? `Готово иллюстраций: ${count} из ${book.paragraphs.length}.` : "Можно нарисовать сцены по тексту каждой страницы.";
 }
 
@@ -155,21 +147,19 @@ async function drawBookScenes(redraw = false) {
   const book = displayedBook;
   if (!book || drawingBook || sceneControls.hidden) return;
   const access = sceneAccess.value.trim();
-  const preview = showingPreview;
   drawingBook = book;
   sceneControls.hidden = true;
-  savePreview.disabled = true;
   const images = await getSceneImages(book);
   const indices = redraw ? [0] : book.paragraphs.map((_, index) => index)
-    .filter(index => (!preview || index === 0) && !images[index]);
+    .filter(index => !images[index]);
   let persisted = true;
   try {
     for (const index of indices) {
       if (displayedBook !== book) return;
-      sceneStatus.textContent = preview ? "Рисуем первую страницу…" : `Рисуем сцену ${index + 1} из ${book.paragraphs.length}…`;
+      sceneStatus.textContent = `Рисуем сцену ${index + 1} из ${book.paragraphs.length}…`;
       images[index] = await requestScene(book, index, index ? images[0] : undefined, access);
-      if (!preview) persisted = await saveSceneImages(book, images);
-      if (!preview && persisted) {
+      persisted = await saveSceneImages(book, images);
+      if (persisted) {
         const saved = readSavedBook(book.storageKey);
         if (saved) {
           saved.artAt = Math.max(Date.now(), (saved.artAt || 0) + 1);
@@ -181,19 +171,20 @@ async function drawBookScenes(redraw = false) {
     const count = images.filter(Boolean).length;
     const complete = count === book.paragraphs.length;
     const message = complete ? "Все сцены готовы. В PDF будут эти рисунки."
-      : preview ? "Первая сцена готова. При сохранении нарисуем остальные страницы." : "Образ готов. Можно дорисовать остальные страницы.";
+      : "Образ готов. Можно дорисовать остальные страницы.";
     if (displayedBook === book) sceneStatus.textContent = persisted ? message
       : `${message} Не удалось сохранить рисунки. Скачайте PDF до закрытия книги.`;
   } catch (error) {
-    if (displayedBook === book) sceneStatus.textContent = error.message || "Не удалось получить рисунок.";
+    if (displayedBook === book) sceneStatus.textContent = error instanceof TypeError
+      ? "Связь прервалась. Готовые рисунки сохранены. Попробуйте ещё раз."
+      : error.message || "Не удалось получить рисунок.";
   } finally {
     drawingBook = null;
-    savePreview.disabled = false;
     window.dispatchEvent(new Event("talely-change"));
     if (displayedBook === book) renderDrawButtons(book, images);
     else if (displayedBook && !scenePanel.hidden) {
       if (book.storageKey && displayedBook.storageKey === book.storageKey) sceneImagesInMemory.delete(displayedBook);
-      await prepareSceneControls(displayedBook, showingPreview, false);
+      await prepareSceneControls(displayedBook, false);
     }
   }
 }

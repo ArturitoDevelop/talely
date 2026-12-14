@@ -14,9 +14,7 @@ const libraryEmpty = document.querySelector("#library-empty");
 const savedStories = document.querySelector("#saved-stories");
 const createSection = document.querySelector("#create");
 const masthead = document.querySelector("#top");
-const previewActions = document.querySelector("#preview-actions");
 const afterword = document.querySelector("#story-afterword");
-const savePreview = document.querySelector("#save-preview");
 const continueStory = document.querySelector("#continue-story");
 const clearSequel = document.querySelector("#clear-sequel");
 const sequelNote = document.querySelector("#sequel-note");
@@ -48,7 +46,6 @@ const previousPage = document.querySelector("#previous-page");
 const nextPage = document.querySelector("#next-page");
 const pageProgress = document.querySelector("#page-progress");
 let displayedBook = null;
-let showingPreview = false;
 let currentPage = 0;
 let returnTarget = createSection;
 let sequelSource = null;
@@ -350,11 +347,11 @@ function goToPage(index, focus = false) {
   const pages = Array.from(bookPages.children);
   currentPage = index;
   for (const [position, page] of pages.entries()) page.hidden = position !== index;
-  pageControls.hidden = showingPreview || pages.length < 2;
+  pageControls.hidden = pages.length < 2;
   pageProgress.textContent = `${index + 1} / ${pages.length}`;
   previousPage.disabled = index === 0;
   nextPage.disabled = index === pages.length - 1;
-  afterword.hidden = showingPreview || index !== pages.length - 1;
+  afterword.hidden = index !== pages.length - 1;
   if (focus) {
     pages[index].querySelector(".page-text").focus({ preventScroll: true });
     pages[index].scrollIntoView({ block: "start" });
@@ -376,21 +373,18 @@ story.addEventListener("keydown", (event) => {
   }
 });
 
-function showStory(book, status = "", preview = false, autoDraw = false) {
+function showStory(book, status = "", autoDraw = false) {
   const { title, paragraphs, moral, question, activity, settings } = book;
   displayedBook = book;
-  showingPreview = preview;
   leaveStory.textContent = returnTarget === createSection ? "← К настройкам сказки" : "← К моим сказкам";
   storyTitle.textContent = title;
   storyStatus.textContent = status;
   const words = paragraphs.join(" ").match(/\p{L}+(?:[-‑]\p{L}+)*/gu) ?? [];
   const wordForm = { one: "слово", few: "слова", many: "слов" };
   const wordUnit = wordForm[pluralRules.select(words.length)];
-  storyLength.textContent = preview
-    ? "Предпросмотр первой страницы"
-    : `${pageCount(paragraphs.length)} · ${words.length} ${wordUnit}`;
+  storyLength.textContent = `${pageCount(paragraphs.length)} · ${words.length} ${wordUnit}`;
 
-  const pages = (preview ? paragraphs.slice(0, 1) : paragraphs).map((text, index) => {
+  const pages = paragraphs.map((text, index) => {
     const page = pageTemplate.content.cloneNode(true);
     const illustration = storyIllustration(index, paragraphs.length);
     const picture = page.querySelector(".scene-image");
@@ -407,17 +401,16 @@ function showStory(book, status = "", preview = false, autoDraw = false) {
     }
     page.querySelector("p").textContent = text;
     page.querySelector(".page-number").textContent = String(index + 1);
-    page.querySelector(".page-number").hidden = !preview && paragraphs.length > 1;
+    page.querySelector(".page-number").hidden = paragraphs.length > 1;
     return page;
   });
   bookPages.replaceChildren(...pages);
   moralText.textContent = moral;
   discussionQuestion.textContent = question;
   discussionActivity.textContent = activity;
-  previewActions.hidden = !preview;
-  printActions.hidden = preview;
+  printActions.hidden = false;
   printStatus.textContent = "";
-  prepareSceneControls(book, preview, autoDraw);
+  prepareSceneControls(book, autoDraw);
   goToPage(0);
   continueStory.hidden = !storyHeroSettings(book);
   welcome.hidden = true;
@@ -500,11 +493,93 @@ clearSequel.addEventListener("click", () => {
 });
 
 function openAndSave(book) {
-  showStory(book, saveStory(book), false, true);
+  showStory(book, saveStory(book), true);
   endSequel();
 }
 
-savePreview.addEventListener("click", () => openAndSave(displayedBook));
+
+const connectionMessage = "Не удалось связаться с сервером. Проверьте интернет и нажмите «Создать сказку» ещё раз.";
+let pendingStory = null;
+let wakingServer = null;
+
+async function storyFetch(options, timeout) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeout);
+  let response, data;
+  try {
+    response = await fetch(storyEndpoint, { ...options, signal: controller.signal });
+    data = await response.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+  if (data?.error) throw new Error(data.error);
+  return response.ok ? data : null;
+}
+
+function wakeServer() {
+  wakingServer ??= storyFetch({cache: "no-store"}, 20000)
+    .finally(() => { wakingServer = null; });
+  return wakingServer;
+}
+
+// Start the free server while the reader is still choosing the hero.
+form.addEventListener("focusin", () => wakeServer().catch(() => {}), { once: true });
+
+async function requestStory(settings, source, access) {
+  const payload = { settings, sequel: source && { title: source.title, heroName: source.heroName } };
+  const signature = JSON.stringify(payload);
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+  generationStatus.textContent = "Подключаемся к серверу…";
+  let service;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    if (attempt) {
+      generationStatus.textContent = "Сервер просыпается. После перерыва это может занять около минуты…";
+      await pause(Math.min(attempt * 2000, 10000));
+    }
+    service = await wakeServer();
+    if (typeof service?.available === "boolean") break;
+  }
+  if (typeof service?.available !== "boolean") throw new Error(connectionMessage);
+  if (!service.available) throw new Error("Сервер генерации ещё не настроен.");
+  if (!service.instance) throw new Error("Сервер обновляется. Повторите попытку через минуту.");
+  if (pendingStory?.signature !== signature || pendingStory.expires <= Date.now() ||
+      pendingStory.instance !== service.instance) {
+    const requestId = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, "0")).join("");
+    pendingStory = { signature, requestId, instance: service.instance, expires: Date.now() + 270000 };
+  }
+  const body = JSON.stringify({ ...payload, requestId: pendingStory.requestId, instance: service.instance });
+  const start = Date.now();
+  let failures = 0;
+  while (Date.now() < Math.min(start + 210000, pendingStory.expires)) {
+    const step = Math.floor((Date.now() - start) / 4500);
+    generationStatus.textContent = failures ? "Восстанавливаем связь со сказкой…" : generationSteps[step % generationSteps.length];
+    let result;
+    try {
+      result = await storyFetch({
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Talely-Access": access },
+        body,
+      }, 16000);
+    } catch (error) {
+      pendingStory = null;
+      throw error;
+    }
+    if (result?.book) {
+      pendingStory = null;
+      return result.book;
+    }
+    if (result?.pending) {
+      failures = 0;
+      continue;
+    }
+    if (++failures >= 5) break;
+    generationStatus.textContent = "Связь прервалась. Подключаемся снова…";
+    await pause(failures * 1500);
+  }
+  throw new Error(connectionMessage);
+}
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -512,7 +587,6 @@ form.addEventListener("submit", async (event) => {
   returnTarget = createSection;
   const settings = Object.fromEntries(new FormData(form));
   if (settings.hero === "child" && (!draftPortrait || !settings.heroName.trim())) return;
-  const preview = event.submitter?.value === "preview";
   const portrait = draftPortrait;
   const source = sequelSource;
   const access = storyAccess.value.trim();
@@ -525,32 +599,16 @@ form.addEventListener("submit", async (event) => {
   updateCustomFields();
   generationError.textContent = "";
   generationProgress.hidden = false;
-  let step = 0;
-  generationStatus.textContent = generationSteps[step];
-  const progressTimer = setInterval(() => {
-    step = (step + 1) % generationSteps.length;
-    generationStatus.textContent = generationSteps[step];
-  }, 4500);
   try {
-    const response = await fetch(storyEndpoint, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json", "X-Talely-Access": access },
-      body: JSON.stringify({ settings, sequel: source && { title: source.title, heroName: source.heroName } }),
-    });
-    const result = await response.json().catch(() => null);
-    if (!response.ok || !result?.book) throw new Error(result?.error || "Не удалось связаться с сервером сказок.");
-    const book = { ...result.book, settings };
+    const book = { ...await requestStory(settings, source, access), settings };
     if (source) Object.assign(book, nextPart(source));
     if (settings.hero === "child") book.portrait = portrait;
     sceneAccess.value = access;
     generationError.textContent = "";
-    if (preview) showStory(book, "", true, true);
-    else openAndSave(book);
+    openAndSave(book);
   } catch (error) {
-    generationError.textContent = error.message || "Не удалось сочинить сказку. Попробуйте ещё раз.";
+    generationError.textContent = error instanceof TypeError ? connectionMessage : error.message || "Не удалось сочинить сказку. Попробуйте ещё раз.";
   } finally {
-    clearInterval(progressTimer);
     generationProgress.hidden = true;
     generating = false;
     updateCustomFields();

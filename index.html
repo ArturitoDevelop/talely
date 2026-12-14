@@ -13,8 +13,8 @@
   <script src="lessons.js" defer></script>
   <script src="custom-themes.js" defer></script>
   <script src="print-book.js" defer></script>
-  <script src="scene-art.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="scene-art.js?v=story-retry" defer></script>
+  <script src="app.js?v=story-retry" defer></script>
   <script src="telegram-demo.js" defer></script>
 </head>
 <body>
@@ -79,7 +79,7 @@
           <div id="child-photo-field" class="photo-field" hidden>
             <label for="child-photo">Фото ребёнка</label>
             <input id="child-photo" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" aria-describedby="photo-note" disabled>
-            <p id="photo-note">Подойдёт фото с хорошо видимым лицом, до 20 МБ. При создании и предпросмотре фото отправляется для рисования героя.</p>
+            <p id="photo-note">Подойдёт фото с хорошо видимым лицом, до 20 МБ. При создании сказки фото отправляется для рисования героя.</p>
             <div id="photo-controls" class="photo-controls" hidden>
               <img id="photo-preview" width="64" height="64" alt="Портрет ребёнка для сказки">
               <button type="button" class="button-secondary" id="remove-photo">Убрать фото</button>
@@ -131,13 +131,12 @@
             </div>
           </div>
         </div>
-        <p class="form-status">В книге 5 страниц с рисунками по сюжету. В предпросмотре нарисуем только первую.</p>
+        <p class="form-status">В книге 5 страниц с рисунками по сюжету.</p>
         <label id="story-access-label">Код доступа к генерации
           <input id="story-access" type="password" maxlength="128" autocomplete="off" spellcheck="false">
         </label>
         <div class="story-actions">
           <button type="submit" disabled>Создать сказку <span aria-hidden="true">✦</span></button>
-          <button class="button-secondary" type="submit" value="preview" disabled>Посмотреть первую страницу</button>
         </div>
         <div id="generation-progress" class="generation-progress" role="status" aria-live="polite" hidden>
           <span class="generation-spinner" aria-hidden="true"></span>
@@ -222,9 +221,6 @@
         <output id="page-progress" aria-live="polite" aria-label="Текущая страница"></output>
         <button type="button" class="button-secondary" id="next-page">Дальше <span aria-hidden="true">→</span></button>
       </nav>
-      <div id="preview-actions" class="story-actions afterword-actions" hidden>
-        <button type="button" id="save-preview">Сохранить и читать целиком</button>
-      </div>
       <div id="story-afterword">
         <aside class="story-moral" aria-labelledby="moral-title">
           <h3 id="moral-title">Чему учит сказка</h3>
