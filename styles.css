@@ -280,10 +280,10 @@ button:disabled { opacity: .58; cursor: default; }
 .masthead-nav .start { flex: 1 0 auto; display: grid; place-items: center; padding: 0 14px; min-height: 44px; margin: 0; border-radius: 11px; text-decoration: none; }
 .masthead-nav [aria-current] { color: var(--paper-light); background: var(--action); }
 .workspace.shelf #recent { display: none; }
-.workspace.shelf, .workspace:has(#recent[hidden]) { grid-template-columns: minmax(0,1fr); }
-#recent strong { display: block; overflow-wrap: anywhere; margin-bottom: 8px; }
-#recent li { margin-bottom: 18px; }
-#recent button { width: 100%; padding-inline: 8px; }
+.workspace.shelf { grid-template-columns: minmax(0,1fr); }
+#recent .saved-story { border-radius: 10px; }
+#recent .recent-empty { color: var(--ink-muted); font-size: 14px; line-height: 1.5; }
+#recent .start { display: inline-block; margin-top: 16px; }
 .filters { display: flex; flex-wrap: wrap; gap: 10px; }
 .filters input { min-width: 0; min-height: 46px; border: 1px solid var(--paper-border); background: var(--paper-light); color: inherit; border-radius: 10px; padding: 10px; font-size: 16px; }
 .filters input { flex: 1 1 220px; }

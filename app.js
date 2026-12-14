@@ -104,8 +104,8 @@ function readSavedBook(key) {
 
 const bookSearch = document.querySelector("#book-search");
 const favorites = document.querySelector("#favorites");
-const recent = document.querySelector("#recent");
 const recentBooks = document.querySelector("#recent-books");
+const recentEmpty = document.querySelector("#recent-empty");
 bookSearch.oninput = () => renderLibrary();
 favorites.onclick = () => {
   const active = favorites.getAttribute("aria-pressed") !== "true";
@@ -128,6 +128,39 @@ function sequelButton(book) {
   return button;
 }
 
+function storyOpenButton(book) {
+  const open = document.createElement("button");
+  open.type = "button";
+  open.className = "saved-story";
+  const cover = document.createElement("img");
+  cover.src = `./assets/${storyIllustration(0, book.paragraphs.length).file}`;
+  cover.alt = "";
+  cover.width = cover.height = 56;
+  cover.loading = "lazy";
+  if (book.artAt || book.settings?.hero === "child") {
+    loadSceneImages(book).then(images => { if (images[0]) cover.src = images[0]; });
+  }
+
+  const details = document.createElement("span");
+  const title = document.createElement("strong");
+  title.textContent = book.title;
+  details.append(title);
+
+  const date = document.createElement("time");
+  date.dateTime = new Date(book.createdAt).toISOString();
+  date.textContent = savedDate.format(book.createdAt);
+  details.append(date);
+  const arrow = document.createElement("span");
+  arrow.setAttribute("aria-hidden", "true");
+  arrow.textContent = "›";
+  open.append(cover, details, arrow);
+  open.addEventListener("click", () => {
+    returnTarget = open;
+    showStory(book);
+  });
+  return open;
+}
+
 function renderLibrary() {
   let books;
   try {
@@ -136,16 +169,18 @@ function renderLibrary() {
     libraryEmpty.textContent = "Не удалось открыть сохранённые сказки в этом браузере.";
     libraryPlaceholder.hidden = false;
     savedStories.hidden = true;
+    recentEmpty.textContent = "Не удалось открыть сохранённые сказки в этом браузере.";
+    recentEmpty.hidden = false;
+    recentBooks.replaceChildren();
     return;
   }
 
-  const latest = books.filter(storyHeroSettings).slice(0, 3);
-  recent.hidden = !latest.length;
+  const latest = books.slice(0, 3);
+  recentEmpty.textContent = "Здесь появятся созданные сказки.";
+  recentEmpty.hidden = books.length > 0;
   recentBooks.replaceChildren(...latest.map(book => {
     const row = document.createElement("li");
-    const title = document.createElement("strong");
-    title.textContent = book.title;
-    row.append(title, sequelButton(book));
+    row.append(storyOpenButton(book));
     return row;
   }));
   const total = books.length;
@@ -160,35 +195,7 @@ function renderLibrary() {
   document.querySelector("#book-count").textContent = total ? "Показано " + books.length + " из " + total : "";
   const items = books.map((book) => {
     const item = document.createElement("li");
-    const open = document.createElement("button");
-    open.type = "button";
-    open.className = "saved-story";
-    const cover = document.createElement("img");
-    cover.src = `./assets/${storyIllustration(0, book.paragraphs.length).file}`;
-    cover.alt = "";
-    cover.width = cover.height = 56;
-    cover.loading = "lazy";
-    if (book.artAt || book.settings?.hero === "child") {
-      loadSceneImages(book).then(images => { if (images[0]) cover.src = images[0]; });
-    }
-
-    const details = document.createElement("span");
-    const title = document.createElement("strong");
-    title.textContent = book.title;
-    details.append(title);
-
-    const date = document.createElement("time");
-    date.dateTime = new Date(book.createdAt).toISOString();
-    date.textContent = savedDate.format(book.createdAt);
-    details.append(date);
-    const arrow = document.createElement("span");
-    arrow.setAttribute("aria-hidden", "true");
-    arrow.textContent = "›";
-    open.append(cover, details, arrow);
-    open.addEventListener("click", () => {
-      returnTarget = open;
-      showStory(book);
-    });
+    const open = storyOpenButton(book);
     const star = document.createElement("button");
     star.className = "star button-quiet";
     star.textContent = book.favorite ? "★" : "☆";
