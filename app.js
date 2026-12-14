@@ -159,6 +159,9 @@ function renderLibrary() {
     cover.alt = "";
     cover.width = cover.height = 56;
     cover.loading = "lazy";
+    if (book.artAt || book.settings?.hero === "child") {
+      loadSceneImages(book).then(images => { if (images[0]) cover.src = images[0]; });
+    }
 
     const details = document.createElement("span");
     const title = document.createElement("strong");
@@ -373,7 +376,7 @@ story.addEventListener("keydown", (event) => {
   }
 });
 
-function showStory(book, status = "", preview = false) {
+function showStory(book, status = "", preview = false, autoDraw = false) {
   const { title, paragraphs, moral, question, activity, settings } = book;
   displayedBook = book;
   showingPreview = preview;
@@ -391,7 +394,8 @@ function showStory(book, status = "", preview = false) {
     const page = pageTemplate.content.cloneNode(true);
     const illustration = storyIllustration(index, paragraphs.length);
     const picture = page.querySelector(".scene-image");
-    picture.src = `./assets/${illustration.file}`;
+    if (book.scenes) page.querySelector(".book-art").hidden = true;
+    else picture.src = `./assets/${illustration.file}`;
     picture.alt = illustration.description;
     if (settings) {
       const art = page.querySelector(".book-art");
@@ -413,7 +417,7 @@ function showStory(book, status = "", preview = false) {
   previewActions.hidden = !preview;
   printActions.hidden = preview;
   printStatus.textContent = "";
-  prepareSceneControls(book, preview);
+  prepareSceneControls(book, preview, autoDraw);
   goToPage(0);
   continueStory.hidden = !storyHeroSettings(book);
   welcome.hidden = true;
@@ -496,7 +500,7 @@ clearSequel.addEventListener("click", () => {
 });
 
 function openAndSave(book) {
-  showStory(book, saveStory(book));
+  showStory(book, saveStory(book), false, true);
   endSequel();
 }
 
@@ -509,6 +513,7 @@ form.addEventListener("submit", async (event) => {
   const settings = Object.fromEntries(new FormData(form));
   if (settings.hero === "child" && (!draftPortrait || !settings.heroName.trim())) return;
   const preview = event.submitter?.value === "preview";
+  const portrait = draftPortrait;
   const source = sequelSource;
   const access = storyAccess.value.trim();
   if (!/^[\x21-\x7e]{16,128}$/.test(access)) {
@@ -537,10 +542,10 @@ form.addEventListener("submit", async (event) => {
     if (!response.ok || !result?.book) throw new Error(result?.error || "Не удалось связаться с сервером сказок.");
     const book = { ...result.book, settings };
     if (source) Object.assign(book, nextPart(source));
-    if (settings.hero === "child") book.portrait = draftPortrait;
+    if (settings.hero === "child") book.portrait = portrait;
     sceneAccess.value = access;
     generationError.textContent = "";
-    if (preview) showStory(book, "", true);
+    if (preview) showStory(book, "", true, true);
     else openAndSave(book);
   } catch (error) {
     generationError.textContent = error.message || "Не удалось сочинить сказку. Попробуйте ещё раз.";
@@ -558,6 +563,10 @@ downloadBook.addEventListener("click", async () => {
   printStatus.textContent = "Готовим PDF…";
   try {
     const scenes = await getSceneImages(book);
+    if (book.scenes && book.paragraphs.some((_, i) => !scenes[i])) {
+      printStatus.textContent = "Дождитесь всех иллюстраций перед скачиванием PDF.";
+      return;
+    }
     const artwork = book.paragraphs.map((_, index) => scenes[index] ||
       `./assets/${storyIllustration(index, book.paragraphs.length).file}`);
     const pdf = await createPrintBook(book, artwork, scenes);
