@@ -36,6 +36,18 @@ const storyEndpoint = location.origin === document.querySelector('meta[name="tal
 const printActions = document.querySelector("#print-actions");
 const downloadBook = document.querySelector("#download-book");
 const printStatus = document.querySelector("#print-status");
+const pdfOptions = document.querySelector("#pdf-options");
+const pdfShare = document.querySelector("#share-pdf");
+const pdfLocal = document.querySelector("#local-pdf");
+const pdfHelp = document.querySelector("#pdf-help");
+const pdfTransfer = document.querySelector("#pdf-transfer");
+const pdfCode = document.querySelector("#pdf-code");
+const prepareLink = document.querySelector("#prepare-link");
+const telegramPdf = document.querySelector("#telegram-pdf");
+const saveTelegram = document.querySelector("#save-telegram");
+const sendTelegram = document.querySelector("#send-telegram");
+let pdfState = null;
+
 const workspace = document.querySelector("#workspace");
 const welcome = document.querySelector("#welcome");
 const library = document.querySelector("#library");
@@ -315,6 +327,7 @@ function storyIllustration(index, count) {
 }
 
 function showHome(target) {
+  resetPdf();
   story.hidden = true;
   displayedBook = null;
   const shelf = target === library || library.contains(target);
@@ -375,6 +388,7 @@ story.addEventListener("keydown", (event) => {
 
 function showStory(book, status = "", autoDraw = false) {
   const { title, paragraphs, moral, question, activity, settings } = book;
+  resetPdf();
   displayedBook = book;
   leaveStory.textContent = returnTarget === createSection ? "← К настройкам сказки" : "← К моим сказкам";
   storyTitle.textContent = title;
@@ -615,8 +629,116 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
+function resetPdf() {
+  if (pdfState?.url) URL.revokeObjectURL(pdfState.url);
+  clearTimeout(pdfState?.timer);
+  pdfState = null;
+  pdfOptions.hidden = true;
+  pdfLocal.removeAttribute("href");
+  pdfTransfer.open = false;
+  pdfCode.value = "";
+  prepareLink.hidden = prepareLink.disabled = false;
+  telegramPdf.hidden = true;
+  downloadBook.hidden = downloadBook.disabled = false;
+  printStatus.textContent = "";
+}
+
+function presentPdf(state, pdf, name) {
+  state.file = new File([pdf], name, {type:"application/pdf"});
+  state.url = URL.createObjectURL(state.file);
+  pdfLocal.href = state.url;
+  pdfLocal.download = name;
+  let supportsFiles = false;
+  try {
+    supportsFiles = !!navigator.share && !!navigator.canShare?.({ files: [state.file] });
+  } catch {}
+  pdfShare.hidden = !supportsFiles;
+  pdfHelp.textContent = supportsFiles
+    ? "Нажмите «Поделиться PDF», чтобы отправить книгу или выбрать «Сохранить в Файлы» на iPhone."
+    : "Если откроется просмотр PDF, нажмите значок «Поделиться» и выберите приложение или «Сохранить в Файлы».";
+  const tg = window.Telegram?.WebApp;
+  const inTelegram = document.documentElement.classList.contains("telegram-demo");
+  pdfTransfer.hidden = !inTelegram || !tg?.openTelegramLink;
+  pdfTransfer.open = !pdfTransfer.hidden && !supportsFiles;
+  saveTelegram.hidden = !tg?.downloadFile || !tg.isVersionAtLeast("8.0");
+  pdfCode.parentElement.hidden = !!(sceneAccess.value || storyAccess.value);
+  downloadBook.hidden = true;
+  pdfOptions.hidden = false;
+  printStatus.textContent = "PDF готов. Выберите способ сохранения или отправки.";
+  (supportsFiles ? pdfShare : pdfLocal).focus({preventScroll:true});
+}
+
+pdfShare.onclick = async () => {
+  const state = pdfState;
+  if (!state?.file) return;
+  try {
+    await navigator.share({ files: [state.file], title: state.file.name });
+    if (pdfState === state) printStatus.textContent = "";
+  } catch (error) {
+    if (pdfState !== state || error.name === "AbortError") return;
+    if (!pdfTransfer.hidden) pdfTransfer.open = true;
+    printStatus.textContent = "Меню недоступно. Выберите другой способ сохранения.";
+  }
+};
+
+prepareLink.onclick = async () => {
+  const state = pdfState;
+  if (!state?.file) return;
+  const access = (pdfCode.value || sceneAccess.value || storyAccess.value).trim();
+  if (!access) { pdfCode.parentElement.hidden = false; pdfCode.focus(); return; }
+  prepareLink.disabled = true;
+  printStatus.textContent = "Готовим временную ссылку…";
+  try {
+    const endpoint = new URL(storyEndpoint.replace(/stories$/, "pdf"), location.href);
+    const response = await fetch(endpoint, { method:"POST", body:state.file,
+      headers:{"Content-Type":"application/pdf","X-Talely-Access":access} });
+    const data = await response.json();
+    if (state !== pdfState) return;
+    if (!response.ok) {
+      if (response.status === 401) pdfCode.parentElement.hidden = false;
+      printStatus.textContent = data.error || "Не удалось создать ссылку.";
+      return;
+    }
+    if (!/^\/books\/[a-f0-9]{64}\.pdf$/.test(data.link)) throw new Error();
+    state.link = new URL(data.link, endpoint).href;
+    state.expires = Date.now() + data.lifetime;
+    prepareLink.hidden = true;
+    telegramPdf.hidden = false;
+    printStatus.textContent = "Ссылка готова и действует 5 минут.";
+    state.timer = setTimeout(expirePdfLink, data.lifetime);
+  } catch {
+    if (state === pdfState) printStatus.textContent = "Не удалось создать ссылку. Проверьте соединение и повторите попытку.";
+  } finally {
+    if (state === pdfState) prepareLink.disabled = false;
+  }
+};
+
+function expirePdfLink() {
+  if (!pdfState) return;
+  pdfState.link = null;
+  telegramPdf.hidden = true;
+  prepareLink.hidden = false;
+  printStatus.textContent = "Ссылка истекла. Можно создать новую.";
+}
+
+function useTelegramPdf(download) {
+  const state = pdfState;
+  if (!state?.link || Date.now() >= state.expires) return expirePdfLink();
+  const tg = window.Telegram.WebApp;
+  try {
+    if (download) tg.downloadFile({url:state.link, file_name:state.file.name});
+    else tg.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(state.link)
+      + "&text=" + encodeURIComponent("Сказка в PDF. Ссылка действует 5 минут с момента создания."));
+  } catch {
+    printStatus.textContent = "Telegram не открыл меню. Попробуйте «Скачать PDF».";
+  }
+}
+saveTelegram.onclick = () => useTelegramPdf(true);
+sendTelegram.onclick = () => useTelegramPdf(false);
+
 downloadBook.addEventListener("click", async () => {
   const book = displayedBook;
+  const state = pdfState = {};
   downloadBook.disabled = true;
   printStatus.textContent = "Готовим PDF…";
   try {
@@ -628,20 +750,13 @@ downloadBook.addEventListener("click", async () => {
     const artwork = book.paragraphs.map((_, index) => scenes[index] ||
       `./assets/${storyIllustration(index, book.paragraphs.length).file}`);
     const pdf = await createPrintBook(book, artwork, scenes);
-    const url = URL.createObjectURL(pdf);
-    const link = document.createElement("a");
-    link.href = url;
+    if (state !== pdfState) return;
     const fileName = book.title.replace(/[^\p{L}\p{N}\s._-]/gu, "").trim() || "Лунная сказка";
-    link.download = `${fileName}.pdf`;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    if (displayedBook === book) printStatus.textContent = "PDF готов.";
+    presentPdf(state, pdf, `${fileName}.pdf`);
   } catch {
-    if (displayedBook === book) printStatus.textContent = "Не удалось подготовить PDF. Попробуйте ещё раз.";
+    if (state === pdfState) printStatus.textContent = "Не удалось подготовить PDF. Попробуйте ещё раз.";
   } finally {
-    downloadBook.disabled = false;
+    if (state === pdfState) downloadBook.disabled = false;
   }
 });
 

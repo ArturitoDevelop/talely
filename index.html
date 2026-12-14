@@ -13,8 +13,8 @@
   <script src="lessons.js" defer></script>
   <script src="custom-themes.js" defer></script>
   <script src="print-book.js" defer></script>
-  <script src="scene-art.js?v=story-retry" defer></script>
-  <script src="app.js?v=story-retry" defer></script>
+  <script src="scene-art.js?v=pdf-share" defer></script>
+  <script src="app.js?v=pdf-share" defer></script>
   <script src="telegram-demo.js" defer></script>
 </head>
 <body>
@@ -188,10 +188,29 @@
       <div class="reader-tools">
         <p id="story-length" class="story-length"></p>
         <div id="print-actions" class="story-actions" hidden>
-          <button type="button" class="button-secondary" id="download-book">Скачать PDF для печати</button>
+          <button type="button" class="button-secondary" id="download-book">Сохранить или отправить PDF</button>
         </div>
       </div>
       <div id="story-status" class="story-status" role="status"></div>
+      <section id="pdf-options" class="scene-art-panel" aria-label="Сохранение книги" hidden>
+        <div class="story-actions">
+          <button type="button" id="share-pdf">Поделиться PDF</button>
+          <a id="local-pdf" class="button-link button-secondary" download>Скачать PDF</a>
+        </div>
+        <p id="pdf-help"></p>
+        <details id="pdf-transfer" hidden>
+          <summary>Скачать или отправить через Telegram</summary>
+          <p>Talely загрузит PDF на сервер на 5 минут. В это время любой, у кого есть ссылка, сможет скачать книгу.</p>
+          <label class="scene-access" id="pdf-code-label">Код доступа к генерации
+            <input id="pdf-code" type="password" maxlength="128" autocomplete="off">
+          </label>
+          <button type="button" id="prepare-link">Создать ссылку на 5 минут</button>
+          <div class="story-actions" id="telegram-pdf" hidden>
+            <button type="button" id="save-telegram">Скачать через Telegram</button>
+            <button type="button" id="send-telegram" class="button-secondary">Отправить ссылку в чат</button>
+          </div>
+        </details>
+      </section>
       <div id="print-status" class="form-status" role="status"></div>
       <section id="scene-art-panel" class="scene-art-panel" aria-label="Рисунки с героем" hidden>
         <h3>Иллюстрации к сказке</h3>

@@ -301,3 +301,9 @@ button:disabled { opacity: .58; cursor: default; }
 .star { font-size: 26px; padding: 0; }
 .star[aria-pressed=true] { color: var(--action); }
 @media(max-width:540px) { .masthead-nav { flex-basis:100%; } .filters button { flex-grow:1; } }
+
+#pdf-transfer summary { cursor: pointer; padding: 14px 0; color: var(--ink-accent); font-weight: 650; }
+#pdf-transfer p { margin: 0 0 12px; }
+@media (max-width: 540px) {
+  #pdf-options .story-actions > *, #prepare-link, #print-actions, #download-book { width: 100%; }
+}

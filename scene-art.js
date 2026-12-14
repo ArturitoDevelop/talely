@@ -147,6 +147,8 @@ async function drawBookScenes(redraw = false) {
   const book = displayedBook;
   if (!book || drawingBook || sceneControls.hidden) return;
   const access = sceneAccess.value.trim();
+  resetPdf();
+  downloadBook.disabled = true;
   drawingBook = book;
   sceneControls.hidden = true;
   const images = await getSceneImages(book);
