@@ -8,14 +8,14 @@
   <meta name="talely-illustration-api" content="https://talely-illustrations.onrender.com/api/illustrations" data-origin="https://arturitodevelop.github.io">
   <title>Лунная сказка</title>
   <link rel="icon" type="image/jpeg" href="assets/bot-avatar.jpg">
-  <link rel="stylesheet" href="styles.css?v=storybook-magic-2">
+  <link rel="stylesheet" href="styles.css?v=save-pdf-simple">
   <script src="https://telegram.org/js/telegram-web-app.js?65" defer></script>
   <script src="stories.js" defer></script>
   <script src="lessons.js" defer></script>
   <script src="custom-themes.js" defer></script>
   <script src="print-book.js" defer></script>
   <script src="scene-art.js?v=no-device-sync" defer></script>
-  <script src="app.js?v=save-pdf-label" defer></script>
+  <script src="app.js?v=save-pdf-simple" defer></script>
   <script src="telegram-demo.js" defer></script>
 </head>
 <body>
@@ -185,19 +185,6 @@
           <button type="button" id="share-pdf">Сохранить PDF</button>
           <a id="local-pdf" class="button-link button-secondary" download>Сохранить PDF</a>
         </div>
-        <p id="pdf-help"></p>
-        <details id="pdf-transfer" hidden>
-          <summary>Скачать или отправить через Telegram</summary>
-          <p>Talely загрузит PDF на сервер на 5 минут. В это время любой, у кого есть ссылка, сможет скачать книгу.</p>
-          <label class="scene-access" id="pdf-code-label">Код доступа к генерации
-            <input id="pdf-code" type="password" maxlength="128" autocomplete="off">
-          </label>
-          <button type="button" id="prepare-link">Создать ссылку на 5 минут</button>
-          <div class="story-actions" id="telegram-pdf" hidden>
-            <button type="button" id="save-telegram">Скачать через Telegram</button>
-            <button type="button" id="send-telegram" class="button-secondary">Отправить ссылку в чат</button>
-          </div>
-        </details>
       </section>
       <div id="print-status" class="form-status" role="status"></div>
       <section id="scene-art-panel" class="scene-art-panel" aria-label="Рисунки с героем" hidden>

@@ -313,10 +313,8 @@ button:not(.button-secondary, .button-quiet, .saved-story, .star):hover { box-sh
 .star[aria-pressed=true] { color: var(--action); }
 @media(max-width:540px) { .masthead-nav { flex-basis:100%; } .filters button { flex-grow:1; } .hero-eyebrow { font-size: 10px; letter-spacing: .08em; white-space: nowrap; margin-bottom: 12px; } .hero::after { inset: 7px; border-radius: 12px; } }
 
-#pdf-transfer summary { cursor: pointer; padding: 14px 0; color: var(--ink-accent); font-weight: 650; }
-#pdf-transfer p { margin: 0 0 12px; }
 @media (max-width: 540px) {
-  #pdf-options .story-actions > *, #prepare-link, #print-actions, #download-book { width: 100%; }
+  #pdf-options .story-actions > *, #print-actions, #download-book { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sky-star { animation: none; }

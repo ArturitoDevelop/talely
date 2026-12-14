@@ -195,9 +195,6 @@ export function createTalelyServer({
   let writing = false;
   const instance = randomBytes(16).toString("hex");
   const storyJobs = new Map();
-  const pdfLinks = new Map();
-  const pdfLifetime = 5 * 60_000;
-  let uploadingPdf = false;
 
   // Short waits keep mobile connections replaceable while the same generation runs.
   async function respondToStory(res, job) {
@@ -272,21 +269,7 @@ export function createTalelyServer({
       return json(res, 400, { error: "Неверный адрес." });
     }
     if (path === "/healthz" && req.method === "GET") return json(res, 200, { ok: true });
-    if (/^\/books\/[a-f0-9]{64}\.pdf$/.test(path) && ["GET", "HEAD"].includes(req.method)) {
-      const file = pdfLinks.get(path);
-      if (!file || Date.now() >= file.expires) return json(res, 404, { error: "Срок ссылки истёк. Создайте её заново." });
-      res.writeHead(200, {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": 'attachment; filename="Talely.pdf"',
-        "Content-Length": file.bytes.length,
-        "Cache-Control": "private, no-store",
-        "Access-Control-Allow-Origin": "https://web.telegram.org",
-        "Referrer-Policy": "no-referrer",
-        "Content-Security-Policy": "sandbox",
-      });
-      return res.end(req.method === "HEAD" ? undefined : file.bytes);
-    }
-    if (path === "/api/pdf" || path === "/api/illustrations" || path === "/api/stories") {
+    if (path === "/api/illustrations" || path === "/api/stories") {
       const isStory = path === "/api/stories";
       const crossOrigin = Boolean(accessDigest && frontendOrigin && origin === frontendOrigin);
       if (frontendOrigin) res.setHeader("Vary", "Origin");
@@ -299,7 +282,7 @@ export function createTalelyServer({
         res.writeHead(204, { "Cache-Control": "no-store" });
         return res.end();
       }
-      if (req.method === "GET" && path !== "/api/pdf") {
+      if (req.method === "GET") {
         return json(res, 200, { available: Boolean(apiKey), requiresAccess: Boolean(accessDigest), ...(isStory ? { instance } : {}) });
       }
       if (req.method !== "POST") return json(res, 405, { error: "Метод не поддерживается." });
@@ -308,32 +291,6 @@ export function createTalelyServer({
       }
       if (accessDigest && !timingSafeEqual(accessDigest, hash(req.headers["x-talely-access"] ?? ""))) {
         return json(res, 401, { error: "Проверьте код доступа к генерации." });
-      }
-      if (path === "/api/pdf") {
-        if (req.headers["content-type"] !== "application/pdf") return json(res, 415, { error: "Нужен PDF." });
-        if (uploadingPdf || pdfLinks.size >= 8) return json(res, 429, { error: "Сервис ссылок занят. Повторите через несколько минут." });
-        uploadingPdf = true;
-        try {
-          const chunks = [];
-          let size = 0;
-          for await (const chunk of req.iterator({ destroyOnReturn: false })) {
-            size += chunk.length;
-            if (size > 10_000_000) return json(res, 413, { error: "Размер PDF превышает 10 МБ." });
-            chunks.push(chunk);
-          }
-          const bytes = Buffer.concat(chunks);
-          if (!bytes.subarray(0, 5).equals(Buffer.from("%PDF-")) || !bytes.subarray(-32).includes("%%EOF")) {
-            return json(res, 400, { error: "Не удалось прочитать PDF." });
-          }
-          const link = `/books/${randomBytes(32).toString("hex")}.pdf`;
-          pdfLinks.set(link, { bytes, expires: Date.now() + pdfLifetime });
-          setTimeout(() => pdfLinks.delete(link), pdfLifetime).unref();
-          return json(res, 201, { link, lifetime: pdfLifetime });
-        } catch {
-          return json(res, 400, { error: "Загрузка прервалась." });
-        } finally {
-          uploadingPdf = false;
-        }
       }
       if (!apiKey) return json(res, 503, { error: "Сервер генерации ещё не настроен." });
       if (!req.headers["content-type"]?.startsWith("application/json")) {
