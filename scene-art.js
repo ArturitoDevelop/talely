@@ -182,7 +182,6 @@ async function drawBookScenes(redraw = false) {
       : error.message || "Не удалось получить рисунок.";
   } finally {
     drawingBook = null;
-    window.dispatchEvent(new Event("talely-change"));
     if (displayedBook === book) renderDrawButtons(book, images);
     else if (displayedBook && !scenePanel.hidden) {
       if (book.storageKey && displayedBook.storageKey === book.storageKey) sceneImagesInMemory.delete(displayedBook);

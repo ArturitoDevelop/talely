@@ -13,8 +13,8 @@
   <script src="lessons.js" defer></script>
   <script src="custom-themes.js" defer></script>
   <script src="print-book.js" defer></script>
-  <script src="scene-art.js?v=pdf-share" defer></script>
-  <script src="app.js?v=pdf-share" defer></script>
+  <script src="scene-art.js?v=no-device-sync" defer></script>
+  <script src="app.js?v=no-device-sync" defer></script>
   <script src="telegram-demo.js" defer></script>
 </head>
 <body>
@@ -153,21 +153,6 @@
     </aside>
     <section id="library" hidden class="card library" aria-labelledby="library-title" tabindex="-1">
       <h2 id="library-title">Мои сказки</h2>
-      <details class="sync">
-        <summary>Синхронизация устройств</summary>
-        <p>На первом устройстве создайте ключ. На втором вставьте его и нажмите «Подключить». Книги обоих устройств, включая фото, рисунки и избранное, объединятся. Храните ключ в секрете.</p>
-        <p>Копии на сервере зашифрованы и могут исчезнуть при перезапуске. Для первого переноса откройте приложение на обоих устройствах.</p>
-        <label>Код доступа к генерации<input id="sync-access" type="password" autocomplete="off"></label>
-        <label>Личный ключ библиотеки<input id="family-key" type="password" autocomplete="off" placeholder="Вставьте ключ с другого устройства"></label>
-        <div class="story-actions">
-          <button id="new-key" class="button-secondary">Создать ключ</button>
-          <button id="connect">Подключить</button>
-          <button id="copy-key" hidden>Скопировать ключ</button>
-          <button id="refresh-sync" hidden class="button-secondary">Синхронизировать</button>
-          <button id="disconnect" hidden class="button-quiet">Отключить</button>
-        </div>
-      </details>
-      <p id="sync-status" role="status"></p>
       <div class="filters">
         <input type="search" id="book-search" aria-label="Поиск по названию или герою" placeholder="Название или герой">
         <button id="favorites" aria-pressed="false" class="button-secondary">☆ Избранное</button>

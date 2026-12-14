@@ -285,15 +285,10 @@ button:disabled { opacity: .58; cursor: default; }
 #recent li { margin-bottom: 18px; }
 #recent button { width: 100%; padding-inline: 8px; }
 .filters { display: flex; flex-wrap: wrap; gap: 10px; }
-.filters input, .sync input { min-width: 0; min-height: 46px; border: 1px solid var(--paper-border); background: var(--paper-light); color: inherit; border-radius: 10px; padding: 10px; font-size: 16px; }
+.filters input { min-width: 0; min-height: 46px; border: 1px solid var(--paper-border); background: var(--paper-light); color: inherit; border-radius: 10px; padding: 10px; font-size: 16px; }
 .filters input { flex: 1 1 220px; }
 #favorites[aria-pressed=true] { color: white; background: var(--action); }
-.sync { margin-bottom: 16px; padding: 0 14px; border-radius: 12px; background: var(--paper-warm); line-height: 1.5; }
-.sync summary { padding: 12px 0; cursor: pointer; font-weight: 650; }
-.sync label { display: block; margin-bottom: 10px; }
-.sync input { display: block; width: min(100%, 400px); }
-.sync .story-actions { padding-bottom: 14px; }
-#sync-status, #book-count { color: var(--ink-muted); font-size: 14px; }
+#book-count { color: var(--ink-muted); font-size: 14px; }
 #saved-stories { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,320px),1fr)); gap: 14px; }
 #saved-stories li { margin: 0; border-radius: 14px; padding: 8px; background: var(--paper-light); border: 1px solid var(--paper-border); display: grid; grid-template-columns: minmax(0,1fr) 46px; align-content: space-between; gap: 8px; }
 #saved-stories .saved-story { border: none; }
