@@ -549,8 +549,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   if ((!["127.0.0.1", "localhost"].includes(host) || frontendOrigin) && (!password && !accessCode)) {
     throw new Error("Set an access code or demo password for non-local use");
   }
-  if ((password && password.length < 16) || (accessCode && !/^[\x21-\x7e]{16,128}$/.test(accessCode))) {
-    throw new Error("Set a demo password or ASCII access code of at least 16 characters");
+  if ((password && password.length < 16) || (accessCode && !/^(?:[0-9]{8}|[\x21-\x7e]{16,128})$/.test(accessCode))) {
+    throw new Error("Set a demo password of at least 16 characters, or an eight-digit or 16+ character access code");
   }
   if ((password && accessCode) || (frontendOrigin && !accessCode)) throw new Error("Choose one access mode; cross-origin requests require an access code");
   if (frontendOrigin && (new URL(frontendOrigin).origin !== frontendOrigin || !frontendOrigin.startsWith("https://"))) {

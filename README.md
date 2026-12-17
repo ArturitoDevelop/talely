@@ -42,7 +42,7 @@ node --env-file=.env server.mjs
 ### Подключение сайта и Telegram к серверу
 
 1. Создайте в Render новый Blueprint из этого репозитория. [render.yaml](render.yaml) запускает Node-сервер и разрешает запросы от текущего домена GitHub Pages.
-2. Задайте в панели Render две переменные. `OPENAI_API_KEY` — ключ проекта OpenAI с доступом к API изображений. `TALELY_ACCESS_CODE` — отдельный случайный код длиной от 16 символов ASCII, который участники демо вводят в Talely. Храните оба значения в настройках Render. [Переменные окружения Render](https://render.com/docs/configure-environment-variables).
+2. Задайте в панели Render две переменные. `OPENAI_API_KEY` — ключ проекта OpenAI с доступом к API изображений. `TALELY_ACCESS_CODE` — отдельный код из восьми цифр либо от 16 печатных символов ASCII, который участники демо вводят в Talely. Храните оба значения в настройках Render. [Переменные окружения Render](https://render.com/docs/configure-environment-variables).
 3. Проверьте, что по адресу `https://<ваш-сервис>.onrender.com/api/illustrations` сервер возвращает `"available": true`. Впишите полный адрес API в поле `content` метатега `talely-illustration-api` в [index.html](index.html) и опубликуйте правку на GitHub Pages.
 4. Откройте сказку с фото на сайте или в Telegram Mini App. Введите код демо и подтвердите отправку фото перед запуском. Адрес Mini App в BotFather остаётся прежним.
 

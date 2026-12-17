@@ -614,7 +614,7 @@ form.addEventListener("submit", async (event) => {
   const portrait = draftPortrait;
   const source = sequelSource;
   const access = storyAccess.value.trim();
-  if (!/^[\x21-\x7e]{16,128}$/.test(access)) {
+  if (!/^(?:[0-9]{8}|[\x21-\x7e]{16,128})$/.test(access)) {
     generationError.textContent = "Введите код доступа к генерации.";
     storyAccess.focus();
     return;

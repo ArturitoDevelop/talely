@@ -91,7 +91,7 @@ function renderDrawButtons(book, images) {
   const complete = count === book.paragraphs.length;
   sceneControls.hidden = complete || Boolean(drawingBook);
   drawScenes.textContent = count ? "Дорисовать страницы" : "Нарисовать иллюстрации";
-  drawScenes.disabled = !/^[\x21-\x7e]{16,128}$/.test(sceneAccess.value.trim());
+  drawScenes.disabled = !/^(?:[0-9]{8}|[\x21-\x7e]{16,128})$/.test(sceneAccess.value.trim());
   redrawGuide.hidden = count !== 1 || !images[0];
   redrawGuide.disabled = drawScenes.disabled;
   downloadBook.disabled = Boolean(book.scenes && !complete);
