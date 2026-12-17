@@ -34,6 +34,10 @@ async function getSceneImages(book) {
   return sceneImagesInMemory.get(book);
 }
 
+function rememberSceneImages(book, images) {
+  sceneImagesInMemory.set(book, Promise.resolve(images));
+}
+
 async function loadSceneImages(book) {
   let images;
   try {

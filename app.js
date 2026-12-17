@@ -32,7 +32,7 @@ const generationStatus = document.querySelector("#generation-status");
 const generationProgress = document.querySelector("#generation-progress");
 const generationError = document.querySelector("#generation-error");
 const storyEndpoint = location.origin === document.querySelector('meta[name="talely-illustration-api"]').dataset.origin
-  ? "https://talely-illustrations.onrender.com/api/stories" : "./api/stories";
+  ? "https://talely-illustrations.onrender.com/api/books" : "./api/books";
 const printActions = document.querySelector("#print-actions");
 const downloadBook = document.querySelector("#download-book");
 const printStatus = document.querySelector("#print-status");
@@ -59,7 +59,7 @@ const generationSteps = [
   "Придумываем волшебное место…",
   "Сочиняем приключение и добрый урок…",
   "Раскладываем историю по пяти страницам…",
-  "Готовим сказку к чтению…",
+  "Проверяем текст каждой страницы…",
 ];
 
 const illustrations = [
@@ -502,8 +502,15 @@ clearSequel.addEventListener("click", () => {
   createSection.focus();
 });
 
-function openAndSave(book) {
-  showStory(book, saveStory(book), true);
+async function openAndSave(book, images) {
+  rememberSceneImages(book, images);
+  let status = saveStory(book);
+  if (await saveSceneImages(book, images)) {
+    book.artAt = Date.now();
+    status = saveStory(book);
+  }
+  else if (!status.startsWith("Не удалось")) status = "Книга готова, но рисунки не сохранились на устройстве. Сохраните PDF сейчас.";
+  showStory(book, status);
   endSequel();
 }
 
@@ -512,12 +519,12 @@ const connectionMessage = "Не удалось связаться с серве�
 let pendingStory = null;
 let wakingServer = null;
 
-async function storyFetch(options, timeout) {
+async function storyFetch(options, timeout, url = storyEndpoint) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
   let response, data;
   try {
-    response = await fetch(storyEndpoint, { ...options, signal: controller.signal });
+    response = await fetch(url, { ...options, signal: controller.signal });
     data = await response.json();
   } catch {
     return null;
@@ -537,9 +544,10 @@ function wakeServer() {
 // Start the free server while the reader is still choosing the hero.
 form.addEventListener("focusin", () => wakeServer().catch(() => {}), { once: true });
 
-async function requestStory(settings, source, access) {
-  const payload = { settings, sequel: source && { title: source.title, heroName: source.heroName } };
-  const signature = JSON.stringify(payload);
+async function requestStory(settings, source, portrait, access) {
+  const payload = { settings, sequel: source && { title: source.title, heroName: source.heroName },
+    portrait: settings.hero === "child" ? portrait : undefined };
+  const signature = JSON.stringify([settings, source?.title, photoVersion]);
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   generationStatus.textContent = "Подключаемся к серверу…";
   let service;
@@ -557,38 +565,44 @@ async function requestStory(settings, source, access) {
   if (pendingStory?.signature !== signature || pendingStory.expires <= Date.now() ||
       pendingStory.instance !== service.instance) {
     const requestId = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, "0")).join("");
-    pendingStory = { signature, requestId, instance: service.instance, expires: Date.now() + 270000 };
+    pendingStory = { signature, requestId, instance: service.instance, expires: Date.now() + 1_800_000 };
   }
   const body = JSON.stringify({ ...payload, requestId: pendingStory.requestId, instance: service.instance });
-  const start = Date.now();
   let failures = 0;
-  while (Date.now() < Math.min(start + 210000, pendingStory.expires)) {
-    const step = Math.floor((Date.now() - start) / 4500);
-    generationStatus.textContent = failures ? "Восстанавливаем связь со сказкой…" : generationSteps[step % generationSteps.length];
-    let result;
-    try {
-      result = await storyFetch({
+  while (!pendingStory.started && Date.now() < pendingStory.expires) {
+    const result = await storyFetch({
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Talely-Access": access },
         body,
-      }, 16000);
-    } catch (error) {
-      pendingStory = null;
-      throw error;
+      }, 25000);
+    if (result?.id === pendingStory.requestId) pendingStory.started = true;
+    else if (++failures >= 5) throw new Error(connectionMessage);
+    else {
+      generationStatus.textContent = "Связь прервалась. Подключаемся снова…";
+      await pause(failures * 2000);
     }
-    if (result?.book) {
-      pendingStory = null;
-      return result.book;
-    }
-    if (result?.pending) {
-      failures = 0;
-      continue;
-    }
-    if (++failures >= 5) break;
-    generationStatus.textContent = "Связь прервалась. Подключаемся снова…";
-    await pause(failures * 1500);
   }
-  throw new Error(connectionMessage);
+  const started = Date.now();
+  failures = 0;
+  while (Date.now() < pendingStory.expires) {
+    const result = await storyFetch({
+      headers: { "X-Talely-Access": access }, cache: "no-store",
+    }, 60000, `${storyEndpoint}/${pendingStory.requestId}`);
+    if (result?.book && Array.isArray(result.images) && result.images.length === 5 &&
+        result.images.every(isSceneImage)) {
+      pendingStory = null;
+      return result;
+    }
+    if (result?.stage === "art") generationStatus.textContent = `Рисуем иллюстрации: готово ${result.illustrations} из 5…`;
+    else if (result?.stage === "text") {
+      const step = Math.floor((Date.now() - started) / 4500);
+      generationStatus.textContent = generationSteps[step % generationSteps.length];
+    } else generationStatus.textContent = "Готовим книгу к чтению…";
+    if (!result && ++failures >= 10) throw new Error(connectionMessage);
+    if (result) failures = 0;
+    await pause(3500);
+  }
+  throw new Error("Книга готовится дольше обычного. Нажмите «Создать сказку» ещё раз, чтобы продолжить ожидание.");
 }
 
 form.addEventListener("submit", async (event) => {
@@ -610,13 +624,15 @@ form.addEventListener("submit", async (event) => {
   generationError.textContent = "";
   generationProgress.hidden = false;
   try {
-    const book = { ...await requestStory(settings, source, access), settings };
+    const result = await requestStory(settings, source, portrait, access);
+    const book = { ...result.book, settings };
     if (source) Object.assign(book, nextPart(source));
     if (settings.hero === "child") book.portrait = portrait;
     sceneAccess.value = access;
     generationError.textContent = "";
-    openAndSave(book);
+    await openAndSave(book, result.images);
   } catch (error) {
+    if (error.message !== connectionMessage && !error.message?.startsWith("Книга готовится дольше")) pendingStory = null;
     generationError.textContent = error instanceof TypeError ? connectionMessage : error.message || "Не удалось сочинить сказку. Попробуйте ещё раз.";
   } finally {
     generationProgress.hidden = true;
