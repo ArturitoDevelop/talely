@@ -12,7 +12,7 @@ services:
       - key: TALELY_HOST
         value: 0.0.0.0
       - key: TALELY_FRONTEND_ORIGIN
-        value: https://arturitodevelop.github.io
+        value: https://arturitodevelop.github.io,https://talely.ru
       - key: OPENAI_API_KEY
         sync: false
       - key: TALELY_ACCESS_CODE

@@ -31,8 +31,9 @@ const storyAccess = document.querySelector("#story-access");
 const generationStatus = document.querySelector("#generation-status");
 const generationProgress = document.querySelector("#generation-progress");
 const generationError = document.querySelector("#generation-error");
-const storyEndpoint = location.origin === document.querySelector('meta[name="talely-illustration-api"]').dataset.origin
-  ? "https://talely-illustrations.onrender.com/api/books" : "./api/books";
+const apiMeta = document.querySelector('meta[name="talely-illustration-api"]');
+const storyEndpoint = apiMeta?.content
+  ? new URL("/api/books", apiMeta.content).href : "./api/books";
 const printActions = document.querySelector("#print-actions");
 const downloadBook = document.querySelector("#download-book");
 const printStatus = document.querySelector("#print-status");

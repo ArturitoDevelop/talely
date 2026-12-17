@@ -23,14 +23,15 @@ async function request(server, { method = "POST", path = "/telegram/webhook", to
       headers: {},
       setHeader(name, value) { this.headers[name] = value; },
       writeHead(status, headers) { this.status = status; Object.assign(this.headers, headers); },
-      end(value = "") { resolve({ status: this.status, body: JSON.parse(value || "{}") }); },
+      end(value = "") { resolve({ status: this.status, headers: this.headers,
+        body: JSON.parse(value || "{}") }); },
     };
     server.emit("request", req, res);
   });
 }
 
-test("Telegram /start returns a Mini App button without a stored bot token", async () => {
-  const server = createTalelyServer({ telegramWebhookSecret: secret });
+test("Telegram /start returns the configured Mini App URL without a stored bot token", async () => {
+  const server = createTalelyServer({ telegramWebhookSecret: secret, telegramAppUrl: "https://talely.ru/" });
   try {
     const response = await request(server, { body: {
       update_id: 1, message: { text: "/start", chat: { id: 123, type: "private" } },
@@ -39,7 +40,24 @@ test("Telegram /start returns a Mini App button without a stored bot token", asy
     assert.equal(response.body.method, "sendMessage");
     assert.equal(response.body.chat_id, 123);
     assert.equal(response.body.reply_markup.inline_keyboard[0][0].web_app.url,
-      "https://arturitodevelop.github.io/talely/");
+      "https://talely.ru/");
+  } finally { server.close(); }
+});
+
+test("generation API accepts only the configured site origins during domain migration", async () => {
+  const server = createTalelyServer({ accessCode: "test-access-code-123456",
+    frontendOrigin: "https://arturitodevelop.github.io, https://talely.ru" });
+  try {
+    for (const origin of ["https://arturitodevelop.github.io", "https://talely.ru"]) {
+      const response = await request(server, { method: "GET", path: "/api/books",
+        headers: { origin } });
+      assert.equal(response.status, 200);
+      assert.equal(response.body.requiresAccess, true);
+      assert.equal(response.headers["Access-Control-Allow-Origin"], origin);
+    }
+    const response = await request(server, { method: "POST", path: "/api/books",
+      headers: { origin: "https://talely.ru.evil.example" } });
+    assert.equal(response.status, 403);
   } finally { server.close(); }
 });
 

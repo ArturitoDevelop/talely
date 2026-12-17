@@ -19,7 +19,7 @@ const imageQuality = "low";
 const storyModel = "gpt-6-luna";
 const jpegPattern = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/;
 const maxBodyBytes = 2_100_000;
-const telegramAppUrl = "https://arturitodevelop.github.io/talely/";
+const defaultTelegramAppUrl = "https://arturitodevelop.github.io/talely/";
 const storySchema = {
   type: "object",
   additionalProperties: false,
@@ -188,11 +188,12 @@ function buildIllustration({ hero, world, scene, description }, portraitBytes, r
 
 export function createTalelyServer({
   apiKey, password = "", accessCode = "", frontendOrigin = "", imageLimit = 20,
-  telegramWebhookSecret = "", requestImage = fetch,
+  telegramWebhookSecret = "", telegramAppUrl = defaultTelegramAppUrl, requestImage = fetch,
 } = {}) {
   const passwordDigest = password ? hash(`Basic ${Buffer.from(`talely:${password}`).toString("base64")}`) : null;
   const accessDigest = accessCode ? hash(accessCode) : null;
   const telegramDigest = telegramWebhookSecret ? hash(telegramWebhookSecret) : null;
+  const allowedFrontendOrigins = frontendOrigin.split(",").map(value => value.trim()).filter(Boolean);
   let attempts = 0;
   let drawing = false;
   let writing = false;
@@ -388,10 +389,10 @@ export function createTalelyServer({
       const isStory = path === "/api/stories";
       const isBook = path === "/api/books";
       const bookId = path.startsWith("/api/books/") ? path.slice(11) : null;
-      const crossOrigin = Boolean(accessDigest && frontendOrigin && origin === frontendOrigin);
-      if (frontendOrigin) res.setHeader("Vary", "Origin");
+      const crossOrigin = Boolean(accessDigest && allowedFrontendOrigins.includes(origin));
+      if (allowedFrontendOrigins.length) res.setHeader("Vary", "Origin");
       if (crossOrigin) {
-        res.setHeader("Access-Control-Allow-Origin", frontendOrigin);
+        res.setHeader("Access-Control-Allow-Origin", origin);
         res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
         res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Talely-Access");
       }
@@ -546,6 +547,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const frontendOrigin = process.env.TALELY_FRONTEND_ORIGIN || "";
   const imageLimit = Number(process.env.TALELY_IMAGE_LIMIT ?? 20);
   const telegramWebhookSecret = process.env.TALELY_TELEGRAM_WEBHOOK_SECRET || "";
+  const telegramAppUrl = process.env.TALELY_TELEGRAM_APP_URL?.trim() || defaultTelegramAppUrl;
   if ((!["127.0.0.1", "localhost"].includes(host) || frontendOrigin) && (!password && !accessCode)) {
     throw new Error("Set an access code or demo password for non-local use");
   }
@@ -553,15 +555,22 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     throw new Error("Set a demo password of at least 16 characters, or an eight-digit or 16+ character access code");
   }
   if ((password && accessCode) || (frontendOrigin && !accessCode)) throw new Error("Choose one access mode; cross-origin requests require an access code");
-  if (frontendOrigin && (new URL(frontendOrigin).origin !== frontendOrigin || !frontendOrigin.startsWith("https://"))) {
-    throw new Error("TALELY_FRONTEND_ORIGIN must be an HTTPS origin without a path");
+  if (frontendOrigin && frontendOrigin.split(",").some(value => {
+    const origin = value.trim();
+    try { return !origin.startsWith("https://") || new URL(origin).origin !== origin; }
+    catch { return true; }
+  })) {
+    throw new Error("TALELY_FRONTEND_ORIGIN must contain HTTPS origins without paths");
   }
   if (!Number.isSafeInteger(imageLimit) || imageLimit < 1) throw new Error("Invalid demo image limit");
   if (telegramWebhookSecret && !/^[A-Za-z0-9_-]{32,256}$/.test(telegramWebhookSecret)) {
     throw new Error("TALELY_TELEGRAM_WEBHOOK_SECRET must contain 32-256 URL-safe ASCII characters");
   }
+  if (!telegramAppUrl.startsWith("https://") || new URL(telegramAppUrl).origin === "null") {
+    throw new Error("TALELY_TELEGRAM_APP_URL must be an HTTPS URL");
+  }
   const apiKey = process.env.OPENAI_API_KEY?.trim();
-  createTalelyServer({ apiKey, password, accessCode, frontendOrigin, imageLimit, telegramWebhookSecret }).listen(port, host, () => {
+  createTalelyServer({ apiKey, password, accessCode, frontendOrigin, imageLimit, telegramWebhookSecret, telegramAppUrl }).listen(port, host, () => {
     console.log(`Talely listening at http://${host}:${port}`);
     checkOpenAiModel(apiKey);
   });

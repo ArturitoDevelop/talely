@@ -1,4 +1,9 @@
-const webhookUrl = "https://talely-illustrations.onrender.com/telegram/webhook";
+const webhookUrl = process.env.TALELY_WEBHOOK_URL?.trim()
+  || "https://talely-illustrations.onrender.com/telegram/webhook";
+const webhook = new URL(webhookUrl);
+if (webhook.protocol !== "https:" || webhook.pathname !== "/telegram/webhook" || webhook.search || webhook.hash) {
+  throw new Error("TALELY_WEBHOOK_URL must be an HTTPS URL ending in /telegram/webhook.");
+}
 const token = process.env.TALELY_TELEGRAM_BOT_TOKEN?.trim();
 const secret = process.env.TALELY_TELEGRAM_WEBHOOK_SECRET?.trim();
 
@@ -13,7 +18,7 @@ const ready = await fetch(webhookUrl, {
   signal: AbortSignal.timeout(90_000),
 });
 if (!ready.ok) {
-  throw new Error(`Render webhook is not ready (HTTP ${ready.status}). Set the same secret in Render and wait for deployment.`);
+  throw new Error(`Talely webhook is not ready (HTTP ${ready.status}). Set the same secret on the server and wait for deployment.`);
 }
 
 async function telegram(method, body) {
